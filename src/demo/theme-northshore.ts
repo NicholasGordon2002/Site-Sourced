@@ -180,6 +180,15 @@ export function northshoreCss(): string {
 }
 
 body { background: var(--paper); color: var(--body-text); }
+/* A <picture> is a wrapper the browser chooses a format inside, not a box: it generates no
+   box of its own, so the hero and each card illustration are laid out exactly as they were
+   before the WebP twin was offered ahead of the JPEG. */
+picture { display: contents; }
+/* The hero is a three-layer grid — picture, scrim, words — and every layer sits in the
+   one cell (.hero > *). A <picture> that generates no box hands its <img> to the grid in
+   its place, so the image needs the cell written out for it, or it would be auto-placed
+   into a row of its own and make the hero a screen taller. */
+.hero > picture > .hero-img { grid-area: 1 / 1; }
 h1 { line-height: 1.03; letter-spacing: -0.012em; }
 h2 { line-height: 1.14; letter-spacing: -0.008em; }
 h3 { letter-spacing: 0; }

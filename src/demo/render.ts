@@ -42,6 +42,7 @@ import type { BusinessRecord, ImageRole, ManifestImage } from "./types.ts";
 import type { DemoCopy, PrivacyNotice } from "./copy.ts";
 import type { CategoryProfile } from "./copy.ts";
 import { addressLine } from "./addresses.ts";
+import { isWebpVariant } from "./images.ts";
 import { familyFields, normaliseHours, normaliseServices, slugify } from "./copy.ts";
 import { BOOKING_ANCHOR_CLASS, BOOKING_ARROW, type BookingMode } from "./booking.ts";
 import { clientPhotoCredit, illustrationLabel, isClientSuppliedImage, isIllustrativeImage, serviceCardIllustrationLabel } from "./copy.ts";
@@ -411,10 +412,28 @@ function heroImage(images: ManifestImage[]): ManifestImage | undefined {
  * instead of the 1536px one. The hero passes `sizes="100vw"` because it is full-bleed at
  * every breakpoint; a service card passes the width of its own column.
  */
-function imageSrcset(image: ManifestImage): string {
-  const variants = (image.variants ?? []).filter((v) => v.file && v.width > 0);
+function imageSrcset(image: ManifestImage, format: "webp" | "jpeg" = "jpeg"): string {
+  const all = (image.variants ?? []).filter((v) => v.file && v.width > 0);
+  const variants = all.filter((v) => isWebpVariant(v.file) === (format === "webp"));
   if (variants.length > 0) return variants.map((v) => `${v.file} ${v.width}w`).join(", ");
+  if (format === "webp") return "";
   return image.width ? `${image.file} ${image.width}w` : "";
+}
+
+/**
+ * The picture an image is written as: a `<picture>` offering the WebP twin first and the
+ * JPEG as the fallback, or — when the bundle holds no twin — exactly the `<img>` it always
+ * was.
+ *
+ * The JPEG stays the `src` of the `<img>`, so a browser that cannot read WebP gets the same
+ * file, the same dimensions and the same caption it got before; nothing about the layout
+ * changes, because the twins are the same width and height by construction
+ * (`tools/prepare-images.py` writes them from one tier).
+ */
+function withWebpTwin(image: ManifestImage, img: string, sizes: string): string {
+  const webp = imageSrcset(image, "webp");
+  if (!webp) return img;
+  return `<picture><source type="image/webp" srcset="${esc(webp)}" sizes="${sizes}">${img}</picture>`;
 }
 
 /**
@@ -459,11 +478,14 @@ function serviceCardImage(images: ManifestImage[], service: string): ManifestIma
 function serviceCardFigure(image: ManifestImage): string {
   const srcset = imageSrcset(image);
   const label = isIllustrativeImage(image) ? serviceCardIllustrationLabel() : "";
+  const sizes = "(min-width: 64rem) 22rem, (min-width: 48rem) 40vw, 90vw";
+  const img =
+    `<img class="service-img" src="${esc(image.file!)}"` +
+    (srcset ? ` srcset="${esc(srcset)}" sizes="${sizes}"` : "") +
+    `${sizeAttrs(image)} alt="" loading="lazy" decoding="async">`;
   return (
     `<figure class="service-figure">` +
-    `<img class="service-img" src="${esc(image.file!)}"` +
-    (srcset ? ` srcset="${esc(srcset)}" sizes="(min-width: 64rem) 22rem, (min-width: 48rem) 40vw, 90vw"` : "") +
-    `${sizeAttrs(image)} alt="" loading="lazy" decoding="async">` +
+    withWebpTwin(image, img, sizes) +
     (label ? `<figcaption class="muted service-caption">${esc(label)}</figcaption>` : "") +
     `</figure>`
   );
@@ -805,6 +827,10 @@ function heroSection(ctx: RenderContext): string {
   const { record, copy, images } = ctx;
   const hero = heroImage(images);
   const heroSrc = hero ? imageSrcset(hero) : "";
+  const heroImg = hero
+    ? `<img class="hero-img" src="${esc(hero.file!)}"${heroSrc ? ` srcset="${esc(heroSrc)}" sizes="100vw"` : ""}${sizeAttrs(hero)} alt="" fetchpriority="high" decoding="async">`
+    : "";
+  const heroPicture = hero ? withWebpTwin(hero, heroImg, "100vw") : "";
   const illustration = illustrationCaption(images, "hero", record.name);
   const photo = clientPhotoCaption(images, "hero", record.name);
   const caption = illustration || photo;
@@ -833,7 +859,7 @@ ${hero ? `        <!-- The hero is a real <img>, not a CSS background: it carrie
              smaller file rather than the biggest one. Decorative here — the headline
              over it carries the meaning — so it is alt="" and the picture is
              described, when it is an illustration, by the caption below. -->
-        <img class="hero-img" src="${esc(hero.file!)}"${heroSrc ? ` srcset="${esc(heroSrc)}" sizes="100vw"` : ""}${sizeAttrs(hero)} alt="" fetchpriority="high" decoding="async">
+        ${heroPicture}
         <div class="hero-scrim" aria-hidden="true"></div>
 ` : ""}        <div class="wrap hero-inner">
           <p class="eyebrow">${esc(copy.heroEyebrow)}</p>

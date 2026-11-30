@@ -61,6 +61,19 @@ export function sniffImageFormat(bytes: Uint8Array): "png" | "jpeg" | "webp" | n
   return null;
 }
 
+/**
+ * Whether a variant file is a WebP twin.
+ *
+ * A bundle ships one picture at several widths, and — since 30 Nov 2026 — may ship each of
+ * those widths twice: a WebP file and a JPEG of the same size. The name is the only marker,
+ * because the name is what the build already checks against the file's own bytes
+ * (`inspectSuppliedImage`): a `.webp` that is not WebP is refused there, so nothing here can
+ * be fooled by an extension alone.
+ */
+export function isWebpVariant(file: string): boolean {
+  return /\.webp$/i.test(file);
+}
+
 /** The extension a file of this format should carry, or null when we do not know it. */
 export function extensionForFormat(format: "png" | "jpeg" | "webp" | null): string | null {
   return format === "png" ? ".png" : format === "jpeg" ? ".jpg" : format === "webp" ? ".webp" : null;
@@ -339,7 +352,11 @@ function fallbackHero(retrievedAt: string, reason: string): ManifestImage {
 function suppliedImage(img: ImageOverride, retrievedAt: string): ManifestImage {
   const kind = checkOverrideLicence(img);
   const variants = (img.variants ?? []).filter((v) => v.file);
-  const file = (variants.length > 0 ? [...variants].sort((a, b) => b.width - a.width)[0]!.file : img.file) ?? null;
+  // The page's `src` is the JPEG at the widest width: it is the fallback every browser can
+  // read, and the WebP twins are offered ahead of it through `<picture>` (render.ts).
+  const jpeg = variants.filter((v) => !isWebpVariant(v.file));
+  const widest = (jpeg.length > 0 ? jpeg : variants).sort((a, b) => b.width - a.width)[0];
+  const file = (widest ? widest.file : img.file) ?? null;
   if (!file) {
     throw new Error(
       `image for the ${img.role} slot lists neither "file" nor "variants" — a record may not point at an image it does not name.`,

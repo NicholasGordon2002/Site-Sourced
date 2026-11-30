@@ -23,6 +23,11 @@ What it does, and why each part exists:
 * **Writes nothing else.** No metadata, no EXIF: the input of this script is either
   a CC0/public-domain photograph or a labelled AI-generated illustration, and the
   output carries no camera, GPS or author tag.
+* **Optionally writes a WebP twin** (`--webp`): the *same* tier, same width, same
+  crop, encoded as WebP next to the JPEG. The JPEG stays as the fallback a browser
+  without WebP support gets; a page offers the WebP first through `<picture>`. The
+  twin is held to the same byte budget as its JPEG and is never written if it is not
+  smaller — a "lighter" file that is heavier is not worth a second request.
 
 Budgets (from `docs/design-system.md` §8): the hero is ≤ 180 KB at its largest
 width, and ≤ 120 KB for the file a 360px phone downloads.
@@ -59,6 +64,32 @@ DEFAULT_BUDGET_KB = 180
 # tier that is very nearly over budget anyway — it exists so a detailed photograph
 # keeps its width rather than being dropped for a few kilobytes.
 QUALITY_LADDER = (84, 80, 76, 72, 68, 64, 60)
+
+# The WebP twin's quality, and how far it may be stepped down to fit a tier's byte
+# budget. 72 is chosen for the *page* budget, not the per-file one: WebP at 72 sits
+# within a couple of 8-bit levels of the JPEG at 84 it replaces, and six of them on one
+# page is the difference between a 548 KB phone load and a 380 KB one.
+WEBP_QUALITY = 72
+WEBP_STEP_DOWN = (0, 4, 8, 12, 16)
+
+
+def encode_webp(image: "Image.Image", quality: int) -> bytes:
+    """One WebP encode, at the image's own size: no resize, no metadata."""
+    from io import BytesIO
+
+    buf = BytesIO()
+    image.save(buf, format="WEBP", quality=quality, method=6)
+    return buf.getvalue()
+
+
+def fit_webp(image: "Image.Image", budget_bytes: int, quality: int) -> bytes:
+    """The requested quality, stepped down only as far as the budget requires."""
+    data = encode_webp(image, quality)
+    for step in WEBP_STEP_DOWN[1:]:
+        if len(data) <= budget_bytes:
+            break
+        data = encode_webp(image, max(40, quality - step))
+    return data
 
 
 def encode(image: "Image.Image", quality: int, progressive: bool) -> bytes:
@@ -98,6 +129,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--tiers", default=",".join(str(t) for t in TIERS), help="comma-separated tier widths")
     parser.add_argument("--max-width", type=int, default=TIERS[-1], help="never emit wider than this")
     parser.add_argument("--baseline", action="store_true", help="write baseline JPEGs instead of progressive")
+    parser.add_argument("--webp", action="store_true", help="also write a WebP twin of every tier, at the same width")
+    parser.add_argument("--webp-quality", type=int, default=WEBP_QUALITY, help=f"WebP quality for the twin (default {WEBP_QUALITY})")
     args = parser.parse_args(argv)
 
     src = Path(args.source)
@@ -129,7 +162,7 @@ def main(argv: list[str]) -> int:
     widths = sorted({w for w in tiers if w < largest} | {largest})
 
     progressive = not args.baseline
-    plan: list[tuple[int, bytes, int, int]] = []
+    plan: list[tuple[int, bytes, int, int, bytes | None, int]] = []
     dropped: list[tuple[int, int, int]] = []
     for width in widths:
         resized = rgb if width == native else rgb.resize((width, round(rgb.height * width / native)), Image.LANCZOS)
@@ -142,13 +175,24 @@ def main(argv: list[str]) -> int:
             # box, and nothing on the page says how wide the picture behind it is.
             dropped.append((width, len(data), budget_kb))
             continue
-        plan.append((width, data, quality, budget_kb))
+        twin: bytes | None = None
+        twin_quality = 0
+        if args.webp:
+            candidate = fit_webp(resized, budget_bytes, args.webp_quality)
+            # Only a twin that is genuinely lighter earns its place: a page must not
+            # offer a browser a second, heavier file for the same picture.
+            if len(candidate) < len(data):
+                twin, twin_quality = candidate, args.webp_quality
+        plan.append((width, data, quality, budget_kb, twin, twin_quality))
 
     print(f"source {src} — {real_format} {im.width}x{im.height}, re-encoded as {'progressive' if progressive else 'baseline'} JPEG")
     print(f"{'file':<28}{'width':>7}{'height':>8}{'quality':>9}{'bytes':>10}{'budget KB':>11}  fits")
-    for width, data, quality, budget_kb in plan:
+    for width, data, quality, budget_kb, twin, twin_quality in plan:
         height = round(rgb.height * width / native)
         print(f"{base}-{width}.jpg".ljust(28) + f"{width:>7}{height:>8}{quality:>9}{len(data):>10}{budget_kb:>11}  yes")
+        if twin is not None:
+            saved = 100 * (1 - len(twin) / len(data))
+            print(f"{base}-{width}.webp".ljust(28) + f"{width:>7}{height:>8}{twin_quality:>9}{len(twin):>10}{budget_kb:>11}  yes  ({saved:.0f}% lighter)")
     for width, size, budget_kb in dropped:
         print(f"{base}-{width}.jpg".ljust(28) + f"{width:>7}{'':>8}{'':>9}{size:>10}{budget_kb:>11}  NO")
 
@@ -165,15 +209,21 @@ def main(argv: list[str]) -> int:
 
     out_dir.mkdir(parents=True, exist_ok=True)
     written: list[str] = []
-    for width, data, _, _ in plan:
+    for width, data, _, _, twin, _ in plan:
         path = out_dir / f"{base}-{width}.jpg"
         path.write_bytes(data)
         written.append(path.name)
+        if twin is not None:
+            twin_path = out_dir / f"{base}-{width}.webp"
+            twin_path.write_bytes(twin)
+            written.append(twin_path.name)
 
     print("\nwrote " + ", ".join(written) + f" in {out_dir}")
     print("\nrecord snippet (the build re-measures every file and refuses a wrong width):")
     print('  "variants": [')
-    for width, _, _, _ in plan:
+    for width, _, _, _, twin, _ in plan:
+        if twin is not None:
+            print(f'    {{ "file": "images/{base}-{width}.webp", "width": {width} }},')
         print(f'    {{ "file": "images/{base}-{width}.jpg", "width": {width} }},')
     print("  ]")
     return 0
