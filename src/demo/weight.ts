@@ -15,6 +15,7 @@
  * bundle, so there is nothing here that a third-party request could hide.
  */
 
+import { isWebpVariant } from "./images.ts";
 import type { ManifestImage } from "./types.ts";
 
 export const KB = 1024;
@@ -116,8 +117,13 @@ export interface LoadedFile {
  * image ends up costing a phone 2.6 MB, and why `weightProblems` reports it.
  */
 export function phoneImageVariant(image: ManifestImage, screenWidth = PHONE_WIDTH, dpr = 1): string | null {
-  const variants = (image.variants ?? []).filter((v) => v.file && v.width > 0).sort((a, b) => a.width - b.width);
-  if (variants.length === 0) return image.file;
+  const all = (image.variants ?? []).filter((v) => v.file && v.width > 0).sort((a, b) => a.width - b.width);
+  if (all.length === 0) return image.file;
+  // A picture the bundle holds a WebP twin of is fetched as the twin: the page offers it
+  // first (`<picture>`, render.ts) and every browser this demo is judged in accepts it. The
+  // JPEG is the fallback and is charged to a page only when there is no twin at that width.
+  const twins = all.filter((v) => isWebpVariant(v.file));
+  const variants = twins.length > 0 ? twins : all;
   const devicePixels = screenWidth * dpr;
   return (variants.find((v) => v.width >= devicePixels) ?? variants[variants.length - 1]!).file;
 }

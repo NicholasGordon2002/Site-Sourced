@@ -28,7 +28,7 @@
 import { isAbsolute, resolve } from "node:path";
 import { stat } from "node:fs/promises";
 
-import { MAX_IMAGE_BYTES, extensionForFormat, imageSizeFromBytes, sniffImageFormat } from "./images.ts";
+import { MAX_IMAGE_BYTES, extensionForFormat, imageSizeFromBytes, isWebpVariant, sniffImageFormat } from "./images.ts";
 import type { ImageFile } from "./images.ts";
 import type { ManifestImage } from "./types.ts";
 import { BUDGET, kb } from "./weight.ts";
@@ -127,7 +127,10 @@ export async function inspectSuppliedImage(
 
 /** The manifest entry for a supplied image, described by the files that are really there. */
 export function manifestForSupplied(image: ManifestImage, variants: MeasuredVariant[]): ManifestImage {
-  const widest = variants[variants.length - 1]!;
+  // `file` is the `<img>`'s own src — the fallback every browser reads — so it is the widest
+  // JPEG, never a WebP twin that only some browsers can decode.
+  const jpeg = variants.filter((v) => !isWebpVariant(v.file));
+  const widest = (jpeg.length > 0 ? jpeg : variants)[(jpeg.length > 0 ? jpeg : variants).length - 1]!;
   return {
     ...image,
     file: widest.file,
