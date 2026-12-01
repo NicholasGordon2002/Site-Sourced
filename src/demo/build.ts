@@ -2421,8 +2421,14 @@ export function phaseFurnitureProblems(vars: {
       if (!/<meta\s+name="robots"\s+content="noindex,\s*nofollow">/.test(html)) {
         problems.push(`${on}: missing or malformed <meta name="robots" content="noindex, nofollow">`);
       }
-      if (!html.includes(copy.banner)) problems.push(`${on}: the proposal banner text is not present`);
-      if (html.indexOf(copy.banner) > html.indexOf("<header")) problems.push(`${on}: the banner is not above the header`);
+      // Escape-aware: the renderer writes the banner through `esc()`, so a record whose
+      // name carries an HTML-special character ("Bellamy & Sons Garden Supply") reaches
+      // the page as `Bellamy &amp; Sons`. Comparing the raw composed string against the
+      // escaped page refused a page that printed the banner correctly.
+      const banner = esc(copy.banner);
+      const disclaimer = esc(copy.footerDisclaimer);
+      if (!html.includes(banner)) problems.push(`${on}: the proposal banner text is not present`);
+      if (html.indexOf(banner) > html.indexOf("<header")) problems.push(`${on}: the banner is not above the header`);
       // The banner has to be the first content element in the body. The skip link is
       // allowed in front of it: it is a keyboard affordance, not content, and it is
       // invisible until focused.
@@ -2433,7 +2439,7 @@ export function phaseFurnitureProblems(vars: {
       if (!afterSkip.startsWith('<div class="proposal-banner"')) {
         problems.push(`${on}: the proposal banner is not the first content element in <body>, so a visitor can meet the business's name before they learn the page is our proposal`);
       }
-      if (!html.includes(copy.footerDisclaimer)) {
+      if (!html.includes(disclaimer)) {
         problems.push(`${on}: the footer disclaimer is not present next to the business's name`);
       } else {
         // Presence was never the whole rule: checklist #3 says the disclaimer sits **with
@@ -2443,11 +2449,11 @@ export function phaseFurnitureProblems(vars: {
         const footerAt = html.indexOf("<footer");
         const footerEnd = footerAt >= 0 ? html.indexOf("</footer>", footerAt) : -1;
         const footer = footerAt >= 0 && footerEnd > footerAt ? html.slice(footerAt, footerEnd) : "";
-        if (!footer.includes(copy.footerDisclaimer)) {
+        if (!footer.includes(disclaimer)) {
           problems.push(
             `${on}: the footer disclaimer is outside <footer>. It is only somewhere on the page — the disclaimer belongs beside the business's name and its contact details, in the footer, where the visitor reading them also reads who the page is from.`,
           );
-        } else if (footer.indexOf(copy.footerDisclaimer) < footer.indexOf('class="footer-biz"')) {
+        } else if (footer.indexOf(disclaimer) < footer.indexOf('class="footer-biz"')) {
           problems.push(
             `${on}: the footer disclaimer sits inside <footer> but above the business's name rather than beside it. Checklist #3 puts the disclaimer with the name and contact details it qualifies.`,
           );
