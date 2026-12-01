@@ -1996,6 +1996,15 @@ a:hover { text-decoration-thickness: 2px; }
   background: linear-gradient(180deg, rgba(10, 12, 14, .58) 0%, rgba(10, 12, 14, .40) 34%, rgba(10, 12, 14, .88) 100%);
 }
 .hero-inner { align-self: end; padding: var(--s-7) 0 var(--s-6); }
+/* The header overlays the home hero (page--index), so the hero's own words have to start
+   below it. The band is the phone header's height with a name long enough to wrap — 128px
+   at 360px and 137px at 320px, measured 30 Nov 2026 on a 34-character name — plus the
+   hero's own breathing room. Without it a tall hero lead lifts the eyebrow and the h1 up
+   underneath the header: on a fixture with eight services the h1's first line sat under
+   the header's Contact Us button (44px at 320px) and the eyebrow under the wordmark.
+   Bottom-aligned content shorter than the band does not move — the reserve only ever
+   pushes words down, never up — so a short hero is unchanged. */
+.page--index .hero-inner { padding-top: max(var(--s-7), 9rem); }
 .hero .eyebrow { color: rgba(255, 255, 255, .9); }
 .hero .eyebrow::before { background: #fff; }
 .hero h1 { color: #fff; margin-bottom: var(--s-4); max-width: 20ch; letter-spacing: -0.035em; }
@@ -2315,6 +2324,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
      700px, so a desktop hero is capped at 34rem and a phone hero fills what it can. No
      separate upper bound is needed: the 34rem in the min() is it. */
   .hero-inner { padding: var(--s-9) 0 var(--s-8); }
+  /* From 48rem the header is one row and the hero is capped at 34rem, so the phone's
+     reserve does not apply: the wider screen keeps the padding it had. */
+  .page--index .hero-inner { padding-top: var(--s-9); }
   /* Level rows: a card whose service has a recorded note and one without end at the
      same height instead of leaving the shorter card floating. The grid has no height of
      its own, so 1fr auto-rows resolve to the tallest card's height. On a phone the list
