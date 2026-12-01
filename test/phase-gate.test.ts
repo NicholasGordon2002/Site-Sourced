@@ -134,6 +134,40 @@ test("a demonstration page that lost the footer disclaimer is refused", () => {
   expect(problems).toContain("on index.html: the footer disclaimer is not present next to the business's name");
 });
 
+/* ------------------------------- an ampersand in the business's own name */
+
+// The record's name reaches the page through `esc()`, so "Bellamy & Sons Garden Supply" is
+// printed as "Bellamy &amp; Sons". The banner and disclaimer checks compared the raw
+// composed string against that escaped page and refused a page that printed the banner
+// correctly — so no real Ontario business with an "&" in its name could be built.
+const ampersand = (): Bundle => bundle(demonstration({ name: "Bellamy & Sons Garden Supply" }));
+
+test("a business name carrying an ampersand passes the banner and disclaimer checks", () => {
+  const b = ampersand();
+  expect(fence(b)).toBe("");
+
+  const html = b.pages.find((p) => p.file === "index.html")!.html;
+  // The page really is escaped, and the raw composed string is nowhere on it: this passes
+  // because the comparison escapes, not because the renderer stopped escaping.
+  expect(html).toContain("Bellamy &amp; Sons Garden Supply");
+  expect(html).not.toContain("Bellamy & Sons Garden Supply");
+});
+
+test("the ampersand name still fails when the page has genuinely lost the banner", () => {
+  const b = ampersand();
+  const banner = /<div class="proposal-banner"[\s\S]*?<\/div>\n/;
+  const problems = fence(b, doctored(b, "index.html", banner, ""));
+  expect(problems).toContain("on index.html: the proposal banner text is not present");
+  expect(problems).toContain("on index.html: the proposal banner is not the first content element in <body>");
+});
+
+test("the ampersand name still fails when the page has genuinely lost the footer disclaimer", () => {
+  const b = ampersand();
+  const disclaimer = / *<!-- Compliance: the same disclaimer[\s\S]*?<p class="disclaimer">[\s\S]*?<\/p>\n/;
+  const problems = fence(b, doctored(b, "index.html", disclaimer, ""));
+  expect(problems).toContain("on index.html: the footer disclaimer is not present next to the business's name");
+});
+
 test("a disclaimer in the footer but above the business's name is refused", () => {
   const b = bundle(demonstration());
   const html = b.pages.find((p) => p.file === "index.html")!.html;
