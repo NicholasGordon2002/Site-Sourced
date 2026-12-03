@@ -1376,6 +1376,16 @@ export function headerOverlayProblems(
  *      the nested card shape (`DEMO_SERVICE_CARD_ACTION_BAR`), which is its own review-only
  *      opt-in, so the clause runs whenever the CTA's rules exist.
  *
+ *      **It is gated on the nested shape being the shape this build rendered** (`cardShape`),
+ *      because "the stylesheet carries the CTA's rules" is not the same question. A theme may
+ *      write the CTA's *layout* — the northshore field guide does, to set the control's size
+ *      and its place at the card's foot — without writing a byte of its paint, and a whole-card
+ *      build of that record then ships a selector no page matches. Read as a treatment, that
+ *      layout rule has no fill, no colour and no states, and the clause refused a bundle whose
+ *      cards carry no nested CTA at all (northshore-garden-works, 2 Dec 2026). The paint
+ *      clauses belong to the shape that renders the control; where the shape is not built there
+ *      is no control to measure, and clause 5 makes no claim about a selector nothing wears.
+ *
  *   6. **every state rule declares its own colour** — the clause added the same day, after the
  *      first draft shipped unreadable hover and active states on the photograph: a state rule
  *      that leaves `color` to the cascade is painted by the page's own rule for that state
@@ -1393,6 +1403,12 @@ export function ghostControlsProblems(vars: {
   css?: string;
   /** What this build decided (`ghostControlsDecision`). */
   decision: GhostControlsDecision;
+  /**
+   * Which card shape this build rendered (`serviceCardActionDecision`). Clause 5 reads the
+   * nested CTA's own rules, so it runs only when the nested shape is the shape this bundle
+   * was built with — see the note on that clause.
+   */
+  cardShape?: ServiceCardShape;
 }): string[] {
   const problems: string[] = [];
   const css = vars.css ?? "";
@@ -1596,7 +1612,12 @@ export function ghostControlsProblems(vars: {
   /* 5. the nested card CTA, the same treatment in the card's own block. Not behind the ghost
         switch: the CTA's ghost rides the nested card shape, whose own opt-in keeps it off
         every published build (service-card-action.ts). */
-  const ctaRules = all.filter((rule) => rule.selector.includes(`.${SERVICE_CARD_ACTION_CTA_CLASS}`));
+  /* Gated on the shape (see the clause-5 note above): with the whole-card shape built, no page
+     carries a nested CTA, so any `.service-cta` rule in the stylesheet is layout a theme wrote
+     for a control this bundle does not render — and measuring its paint would refuse the bundle
+     for a control no visitor can reach. */
+  const ctaRules =
+    vars.cardShape === "nested-cta" ? all.filter((rule) => rule.selector.includes(`.${SERVICE_CARD_ACTION_CTA_CLASS}`)) : [];
   const ctaRest = ctaRules.find((rule) => !/:(hover|active|focus-visible)/.test(rule.selector));
   if (ctaRest) {
     const body = stateDeclarations(ctaRules, "rest");
@@ -3528,6 +3549,7 @@ export function complianceChecks(vars: {
     ...ghostControlsProblems({
       pages,
       css: vars.css,
+      cardShape: vars.cardShape ?? "whole-card",
       decision: vars.ghostControls ?? {
         enabled: false,
         surface: null,

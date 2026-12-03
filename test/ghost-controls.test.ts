@@ -121,6 +121,8 @@ interface Built {
   css: string;
   cardCss: string;
   decision: GhostControlsDecision;
+  /** Which card shape this build rendered — what `build.ts` hands `ghostControlsProblems`. */
+  cardShape: ServiceCardShape;
 }
 
 /**
@@ -184,15 +186,21 @@ function build(opts: {
       ...(decision.enabled ? { ghostControls: true } : {}),
     }),
     cardCss: opts.cardShape ? serviceCardActionCss(opts.cardShape) : "",
+    cardShape: card?.enabled ? card.shape : "whole-card",
     decision,
   };
 }
 
 /** The gate, over the pages and the stylesheet a build ships — or over doctored ones. */
-const list = (built: Built, over: { css?: string; pages?: RenderedPage[] } = {}): string[] =>
-  ghostControlsProblems({ pages: over.pages ?? built.pages, css: over.css ?? built.css, decision: built.decision });
+const list = (built: Built, over: { css?: string; pages?: RenderedPage[]; cardShape?: ServiceCardShape } = {}): string[] =>
+  ghostControlsProblems({
+    pages: over.pages ?? built.pages,
+    css: over.css ?? built.css,
+    decision: built.decision,
+    cardShape: over.cardShape ?? built.cardShape,
+  });
 /** The same, as one string: the way a refusal reaches a log. */
-const refusal = (built: Built, over: { css?: string; pages?: RenderedPage[] } = {}): string =>
+const refusal = (built: Built, over: { css?: string; pages?: RenderedPage[]; cardShape?: ServiceCardShape } = {}): string =>
   list(built, over).join(" | ");
 
 /** Replace `re` with `to`, and fail if it matched nothing. */
@@ -535,6 +543,32 @@ test("inside the nested card shape the CTA is the same treatment, and a fill, a 
   //     colour to the cascade is the same defect clause 6 refuses on the header.
   const noColour = doctor(cta, /(\.service-cta:hover \{[^}]*?)\n\s*color: var\(--ink\);/m, "$1");
   expect(refusal(nested, { css: css(noColour) })).toContain(`the card CTA (${ctaRest}) leaves its hover colour to the cascade`);
+});
+
+test("clause 5 is gated on the shape built: a whole-card build whose stylesheet carries the CTA's layout is not refused, and the same stylesheet read as the nested shape still is", () => {
+  /* The defect this gate answers (northshore-garden-works, 2 Dec 2026): a theme writes the
+     nested CTA's *layout* — its size, its place at the card's foot — whatever shape the build
+     renders, so a whole-card bundle ships `.services .service-tile--cta .service-cta` rules
+     that no page wears and that declare no paint at all. Read as a treatment, that layout rule
+     was refused for having no fill, no colour and no states, on a bundle whose cards carry no
+     nested CTA anywhere. */
+  const layoutOnly = ".services .service-tile--cta .service-cta { min-height: 2.75rem; padding: 0 0.8rem; }";
+  const whole = build({ value: "1", cardShape: "whole-card" });
+  expect(whole.cardShape).toBe("whole-card");
+  // No page of this build renders the control the rule names.
+  expect(whole.pages.every((page) => !page.html.includes('class="service-cta"'))).toBe(true);
+  expect(refusal(whole, { css: whole.css + layoutOnly })).toBe("");
+
+  /* The gate skips a shape, it does not switch the clause off. The same stylesheet, built as
+     the nested shape — the one shape whose pages do wear the CTA — is refused for exactly the
+     paint the layout rule does not declare. */
+  const nested = build({ value: "1", cardShape: "nested-cta" });
+  expect(nested.pages.some((page) => page.html.includes('class="service-cta"'))).toBe(true);
+  const asNested = refusal(nested, { css: stylesheet({}).base + layoutOnly + ghostControlsCss() });
+  expect(asNested).toContain("the card CTA (.services .service-tile--cta .service-cta) declares a fill (background: nothing)");
+  expect(asNested).toContain("declares no readable text colour");
+  expect(asNested).toContain("declares no :hover rule at all");
+  expect(asNested).toContain("declares no :active rule at all");
 });
 
 /* ----------------------------------------------------------------- 9. clause 6, by name */
