@@ -10,7 +10,14 @@
 #
 # Usage:  tools/stage-review-copy.sh [slug ...]
 #         (default: the two review demos, maple-avenue-barber-shop northshore-garden-works)
-# Expects: out/demos/<slug>/ already built (`bun run demo:fixtures` in the pipeline repo).
+# Expects: out/demos/<slug>/ already built. NOT `bun run demo:fixtures` on its own — that builds
+#          every fixture in its default whole-card shape, so staging northshore from it would
+#          publish cards with no nested CTA (checked 3 Dec: out/demos/northshore-garden-works
+#          carried 0 `.service-tile--cta` after a plain fixtures run, 5 after the review build).
+#          Build the review demos with their switches instead:
+#            DEMO_SERVICE_CARD_ACTION_BAR=nested-cta DEMO_GHOST_CONTROLS=surface \
+#            DEMO_GRAPHICS=layer bun run src/demo/cli.ts -- \
+#              --record test/fixtures/northshore-garden-works.json --out out/demos
 set -euo pipefail
 
 PIPELINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
