@@ -687,6 +687,18 @@ p { line-height: 1.62; }
      that the wordmark's own growth is what holds the pair against the right edge. */
   .site-header .call-button { margin-left: var(--s-6); }
 }
+
+/* 768–869px: the wide row cannot hold the name, the five links and the action at once — the
+   wordmark's own growth is not there to push the action to the right edge, so the fixed margin
+   above left it alone at the far left of a second row, over the photograph. Measured on the
+   published bundle (9 Dec 2026): at 768 the header is 124px tall and the action sits at x 64;
+   from 870px up the row fits on one line again (header 68px, the action at the right edge) and
+   this block no longer applies, so every width that already worked is untouched. In the band
+   the action closes its own row at the right edge instead — the composition the other demo's
+   header already has at the same width. */
+@media (min-width: 48rem) and (max-width: 54.3125rem) {
+  .site-header .call-button { margin-left: auto; }
+}
 `;
 }
 
