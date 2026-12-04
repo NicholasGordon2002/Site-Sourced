@@ -2273,6 +2273,13 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
    which axe reports as heading-order). Its type is pinned to the h3 scale it was drawn at, so the
    page looks exactly as it did: this rule is the whole of that change. */
 .contact-fallback h2 { font-size: var(--fs-h3); line-height: 1.25; margin: 0 0 var(--s-2); }
+/* The heading changed tag, not role: it is not a section title, so it must not pick up
+   the section's own decorative mark. The themes paint one with a .section h2::before
+   rule written later in the sheet than this file, hence .section in the selector here:
+   that gives the reset the weight to win wherever the mark is defined. Measured on the
+   built pages 4 Dec 2026: without it the mark added 15px above the words on all 11
+   contact pages, the one visual difference the tag change was meant to avoid. */
+.section .contact-fallback h2::before { content: none; }
 .contact-fallback p { margin: 0 0 var(--s-2); }
 .contact-fallback p:last-child { margin-bottom: 0; font-size: var(--fs-small); }
 
