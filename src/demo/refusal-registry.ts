@@ -105,7 +105,7 @@ export const DEMO_ONLY_PROSE: [string, RegExp][] = [
 
 /** Every sentence the demonstration phase prints, as the prose it is written as. */
 const PHASE_SAMPLES: Record<string, readonly string[]> = {
-  "the proposal banner element": ['<div class="proposal-banner" role="note">'],
+  "the proposal banner element": ['<div class="proposal-banner" role="region" aria-label="Proposal notice">'],
   "an unsolicited-proposal sentence": ["This page is an unsolicited design proposal from Site Sourced."],
   "the footer disclaimer": ["It is not affiliated with, endorsed by, or operated by"],
   "a noindex marker": ['<meta name="robots" content="noindex, nofollow">'],

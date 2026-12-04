@@ -611,6 +611,11 @@ p { line-height: 1.62; }
 .chip input:checked + .chip-text { border-color: var(--ink); }
 .field-group-legend, .extras-item dt { letter-spacing: 0.14em; }
 .contact-fallback { border-top: 1px solid var(--line); }
+/* The printed details' heading is an h2 (see the shared stylesheet). This theme gives h3
+   no letter-spacing of its own and h2 a slight tightening, so the rule is repeated here
+   for the one heading that changed tag: without it the words would sit 0.008em closer
+   together than the page the owner signed off. */
+.contact-fallback h2 { letter-spacing: 0; }
 
 /* ------------------------------------------------------------- privacy page */
 .privacy-notice { max-width: 40rem; }

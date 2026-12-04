@@ -747,7 +747,7 @@ function fallbackBlock(ctx: RenderContext): string {
   const { record, copy } = ctx;
   const tel = record.phone ? telHref(record.phone) : "";
   return `        <div class="contact-fallback">
-          <h3>${esc(copy.fallback.heading)}</h3>
+          <h2>${esc(copy.fallback.heading)}</h2>
 ${record.email ? `          <p>${mark(ctx, "email")}${esc(copy.fallback.emailIntro)} <a href="mailto:${esc(record.email)}">${esc(record.email)}</a></p>` : `          <p>${esc(copy.fallback.noEmail)}</p>`}
 ${record.phone ? `          <p>${mark(ctx, "phone")}${esc(copy.fallback.phoneIntro)} <a href="${tel}">${esc(record.phone)}</a></p>` : `          <p>${esc(copy.fallback.noPhone)}</p>`}
 ${copy.contactCaveat ? `          <!-- Compliance: the caveat that belongs with these printed details, derived from the
@@ -1326,7 +1326,7 @@ ${robotsMeta(ctx)}  <title>${esc(pageTitle(ctx, id, variant))}</title>
 
 ${copy.banner ? `  <!-- Compliance: the proposal banner sits above everything, in normal flow, so it
        is visible without scrolling on every screen size. Do not remove. -->
-  <div class="proposal-banner" role="note">
+  <div class="proposal-banner" role="region" aria-label="Proposal notice">
     <p class="wrap">${esc(copy.banner)}</p>
   </div>
 
@@ -1404,7 +1404,7 @@ ${vars.style ? `${vars.style}\n` : ""}</head>
   <a class="skip-link" href="#main">${esc(ctx.copy.ui.skip)}</a>
 ${ctx.copy.banner ? `  <!-- Compliance: the proposal banner sits above everything, in normal flow, so it
        is visible without scrolling on every screen size. Do not remove. -->
-  <div class="proposal-banner" role="note">
+  <div class="proposal-banner" role="region" aria-label="Proposal notice">
     <p class="wrap">${esc(ctx.copy.banner)}</p>
   </div>
 ` : ""}${headerBlock(ctx, null)}
@@ -2268,7 +2268,11 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   padding-top: var(--s-5);
   border-top: var(--rule);
 }
-.contact-fallback h3 { margin-bottom: var(--s-2); }
+/* The printed details' heading is an h2 (it is a section of the page, and on the
+   contact page it is the first heading under the h1 — an h3 there skipped a level,
+   which axe reports as heading-order). Its type is pinned to the h3 scale it was drawn at, so the
+   page looks exactly as it did: this rule is the whole of that change. */
+.contact-fallback h2 { font-size: var(--fs-h3); line-height: 1.25; margin: 0 0 var(--s-2); }
 .contact-fallback p { margin: 0 0 var(--s-2); }
 .contact-fallback p:last-child { margin-bottom: 0; font-size: var(--fs-small); }
 
