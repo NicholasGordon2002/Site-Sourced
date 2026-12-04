@@ -156,6 +156,75 @@ test(
   240_000,
 );
 
+/**
+ * **The printed-details heading takes no decorative mark.**
+ *
+ * "Email and phone" is an h2 because it is the first heading under the contact page's h1;
+ * as an h3 it skipped a level, which axe reports. But every theme draws a mark above each
+ * `.section h2` with a `::before`, so the tag change alone put a 24px box above those words
+ * — +15px of height on all 11 contact pages, the one visual difference the change was meant
+ * to avoid. `src/demo/render.ts` resets it (`.section .contact-fallback h2::before`), and
+ * **axe cannot see this**: a decorative pseudo-element is not a violation, so a future theme
+ * that paints its mark more strongly would put it back with every automated pass green.
+ * Hence it is measured here, on both demonstrations' contact pages: exactly one such heading,
+ * its border-box exactly one line box tall, and its `::before` resolving to `content: none`.
+ */
+test(
+  "the printed-details heading is one line box with no decorative mark",
+  async () => {
+    const chrome = new ChromeSession();
+    await chrome.start();
+    const problems: string[] = [];
+    let pagesChecked = 0;
+    try {
+      for (const slug of DEMOS) {
+        const dir = join(outRoot, slug);
+        const files = (await readdir(dir))
+          .filter((f) => f.startsWith("contact") && f.endsWith(".html"))
+          .sort();
+        expect(`${slug} contact pages built: ${files.length > 0}`).toBe(`${slug} contact pages built: true`);
+        for (const file of files) {
+          pagesChecked += 1;
+          await chrome.goto(`file://${join(dir, file)}`);
+          const found = await chrome.evaluate<
+            { height: number; lineHeight: number; content: string }[]
+          >(`(() => {
+            const cs = (el, pseudo) => getComputedStyle(el, pseudo || null);
+            return [...document.querySelectorAll(".contact-fallback h2")].map((el) => ({
+              height: el.getBoundingClientRect().height,
+              lineHeight: parseFloat(cs(el).lineHeight),
+              content: cs(el, "::before").content,
+            }));
+          })()`);
+          const where = `${slug}/${file}`;
+          if (found.length !== 1) {
+            problems.push(`${where}: ${found.length} .contact-fallback h2 element(s), expected exactly 1`);
+            continue;
+          }
+          const { height, lineHeight, content } = found[0]!;
+          if (content !== "none") {
+            problems.push(`${where}: the heading's ::before resolves to content ${content}, not none`);
+          }
+          // A fractional layout height is fine; a mark, a padding or a second line is not.
+          if (Math.abs(height - lineHeight) > 0.5) {
+            problems.push(
+              `${where}: the heading's box is ${height}px tall, its line-height ${lineHeight}px — more than one line box`,
+            );
+          }
+        }
+      }
+    } finally {
+      await chrome.stop();
+    }
+    // Both demonstrations' contact pages: 5 for Maple (one plus a page per service) and
+    // 6 for Northshore. A build that shipped fewer would pass the loop above for the
+    // wrong reason.
+    expect(pagesChecked).toBe(11);
+    expect(problems.join("\n")).toBe("");
+  },
+  240_000,
+);
+
 test(
   "no page of our own site breaks an axe rule",
   async () => {
