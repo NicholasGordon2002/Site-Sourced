@@ -3283,6 +3283,59 @@ export function socialsProblems(vars: NeverPrintedVars): string[] {
  * exactly twice, a page that carries the form must carry the delivery notice and load
  * `site.js`, and every other page must do neither.
  */
+/**
+ * The link-preview metadata, on every page: `og:title`, `og:description`, `og:type` and
+ * `twitter:card`.
+ *
+ * A demonstration's link arrives in a prospect's inbox or message thread, so the preview
+ * is the first thing they see of it, and without these tags it is a bare address. The two
+ * text tags repeat what the page already prints — `og:title` is the page's own `<title>`,
+ * `og:description` its `<meta name="description">` — so a preview can never say something
+ * the page does not. `og:url` and `og:image` are deliberately absent: a bundle has no
+ * canonical absolute address (it is opened from a file, a local server or the published
+ * path) and no preview picture is a fact the record carries.
+ *
+ * Both sides are compared in their escaped form, because that is how `render.ts` writes
+ * them into html.
+ */
+export function previewMetaProblems(pages: RenderedPage[]): string[] {
+  const problems: string[] = [];
+  for (const page of pages) {
+    const on = `on ${page.file}`;
+    const pick = (pattern: RegExp): string | null => pattern.exec(page.html)?.[1] ?? null;
+    const title = pick(/<title>([\s\S]*?)<\/title>/);
+    const description = pick(/<meta name="description" content="([^"]*)">/);
+    const ogTitle = pick(/<meta property="og:title" content="([^"]*)">/);
+    const ogDescription = pick(/<meta property="og:description" content="([^"]*)">/);
+    const ogType = pick(/<meta property="og:type" content="([^"]*)">/);
+    const twitterCard = pick(/<meta name="twitter:card" content="([^"]*)">/);
+
+    if (ogTitle === null) {
+      problems.push(`${on}: carries no <meta property="og:title">, so a pasted link previews with no title at all`);
+    } else if (title !== null && ogTitle !== title) {
+      problems.push(`${on}: og:title is "${ogTitle}", not the page's own <title> ("${title}") — the preview repeats the page, it does not make a second claim`);
+    }
+    if (ogDescription === null) {
+      problems.push(`${on}: carries no <meta property="og:description">, so a pasted link previews with no description`);
+    } else if (description !== null && ogDescription !== description) {
+      problems.push(`${on}: og:description is "${ogDescription}", not the page's own meta description ("${description}") — the preview repeats the page, it does not make a second claim`);
+    }
+    if (ogType !== "website") {
+      problems.push(`${on}: og:type is ${ogType === null ? "missing" : `"${ogType}"`}, not "website"`);
+    }
+    if (twitterCard !== "summary") {
+      problems.push(`${on}: twitter:card is ${twitterCard === null ? "missing" : `"${twitterCard}"`}, not "summary"`);
+    }
+    if (page.html.includes('property="og:url"')) {
+      problems.push(`${on}: carries og:url — a bundle has no canonical absolute address, so it must not claim one`);
+    }
+    if (page.html.includes('property="og:image"')) {
+      problems.push(`${on}: carries og:image — no preview picture is set, and one would be a claim the record does not back`);
+    }
+  }
+  return problems;
+}
+
 export function complianceChecks(vars: {
   pages: RenderedPage[];
   record: BusinessRecord;
@@ -3360,6 +3413,9 @@ export function complianceChecks(vars: {
   // the page prints, the label in front of it, the manifest line and the check below all
   // read the same object (`addresses.ts`).
   const phone: ResolvedPhone = copy.phone;
+
+  // The link-preview tags are a page rule like any other: every page of every bundle.
+  problems.push(...previewMetaProblems(pages));
 
   for (const page of pages) {
     const spec = PAGE_SPECS[page.id];

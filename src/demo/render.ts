@@ -216,6 +216,22 @@ function robotsMeta(ctx: RenderContext): string {
     : "";
 }
 
+/**
+ * The link-preview metadata: what an email client, a messaging app or a social card
+ * shows when the page's address is pasted in. It repeats the page's own `<title>` and
+ * `<meta name="description">` word for word — the preview is not a second set of claims —
+ * so the caller passes the same two values the page already prints. `og:url` and
+ * `og:image` are deliberately absent: the demos have no canonical absolute address and
+ * no picture of ours to offer.
+ */
+function previewMeta(title: string, description: string): string {
+  return `  <meta property="og:title" content="${esc(title)}">
+  <meta property="og:description" content="${esc(description)}">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
+`;
+}
+
 export function esc(s: string): string {
   return s
     .replace(/&/g, "&amp;")
@@ -1318,7 +1334,7 @@ export function renderPage(ctx: RenderContext, id: PageId, variant?: PageVariant
   <meta name="viewport" content="width=device-width, initial-scale=1">
 ${robotsMeta(ctx)}  <title>${esc(pageTitle(ctx, id, variant))}</title>
   <meta name="description" content="${esc(pageDescription(ctx, id))}">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+${previewMeta(pageTitle(ctx, id, variant), pageDescription(ctx, id))}  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -1397,7 +1413,7 @@ export function renderComparisonPage(
   <meta name="viewport" content="width=device-width, initial-scale=1">
 ${robotsMeta(ctx)}  <title>${esc(vars.title)}</title>
   <meta name="description" content="${esc(vars.description)}">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+${previewMeta(vars.title, vars.description)}  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 ${vars.style ? `${vars.style}\n` : ""}</head>
 <body>
