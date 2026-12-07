@@ -3270,20 +3270,6 @@ export function socialsProblems(vars: NeverPrintedVars): string[] {
 }
 
 /**
- * Everything that must be true for a bundle to be publishable at all — one list, one
- * throw — checked **on every page**, because the plan's compliance rules are per page
- * and never inherited. It covers the pages' compliance strings, the contact form, and
- * the privacy notice: an unconfigured endpoint, a recipient that cannot receive mail,
- * a notice that promises delivery to the business while the form routes somewhere else,
- * or a page whose printed details carry no caveat all fail the build here, before any
- * of it can reach a public path.
- *
- * `PAGE_SPECS` says which obligations belong to which page, so the check cannot drift
- * from the template: a page that prints the business's details must carry the caveat
- * exactly twice, a page that carries the form must carry the delivery notice and load
- * `site.js`, and every other page must do neither.
- */
-/**
  * The link-preview metadata, on every page: `og:title`, `og:description`, `og:type` and
  * `twitter:card`.
  *
@@ -3336,6 +3322,20 @@ export function previewMetaProblems(pages: RenderedPage[]): string[] {
   return problems;
 }
 
+/**
+ * Everything that must be true for a bundle to be publishable at all — one list, one
+ * throw — checked **on every page**, because the plan's compliance rules are per page
+ * and never inherited. It covers the pages' compliance strings, the contact form, and
+ * the privacy notice: an unconfigured endpoint, a recipient that cannot receive mail,
+ * a notice that promises delivery to the business while the form routes somewhere else,
+ * or a page whose printed details carry no caveat all fail the build here, before any
+ * of it can reach a public path.
+ *
+ * `PAGE_SPECS` says which obligations belong to which page, so the check cannot drift
+ * from the template: a page that prints the business's details must carry the caveat
+ * exactly twice, a page that carries the form must carry the delivery notice and load
+ * `site.js`, and every other page must do neither.
+ */
 export function complianceChecks(vars: {
   pages: RenderedPage[];
   record: BusinessRecord;
