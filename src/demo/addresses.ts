@@ -203,6 +203,14 @@ export function isExamplePhoneNumber(value: string): boolean {
  */
 export type PhoneMode = "client" | "published" | "example" | "none";
 
+/**
+ * The words in front of a number from the reserved range, wherever a page shows one. A
+ * single constant because two places now print it — the contact block and the hero's call
+ * button (`heroCallLabel`, 8 Dec 2026) — and the build check that requires it on a
+ * fictional record's call button reads the same string.
+ */
+export const EXAMPLE_PHONE_LABEL = "Phone (example):";
+
 export interface ResolvedPhone {
   mode: PhoneMode;
   /** The number the record carries, as the record wrote it — `""` when it carries none. */
@@ -251,7 +259,7 @@ export function resolvePhone(vars: {
     return {
       mode: "example",
       number,
-      label: "Phone (example):",
+      label: EXAMPLE_PHONE_LABEL,
       basis: `${who} is a fictional example business, so the only honest number is one inside the reserved range ${EXAMPLE_PHONE_RANGE}, labelled as an example and never as published`,
     };
   }

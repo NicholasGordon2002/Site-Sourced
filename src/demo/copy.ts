@@ -39,7 +39,7 @@ import {
 import { inquirySteps, type ExtraLabels } from "./family-render.ts";
 import type { ResolvedForm } from "./forms.ts";
 import { resolveProvenance, type Provenance } from "./provenance.ts";
-import { addressLine, resolvePhone, type ResolvedPhone } from "./addresses.ts";
+import { addressLine, EXAMPLE_PHONE_LABEL, resolvePhone, type ResolvedPhone } from "./addresses.ts";
 import { resolveBooking, type BookingMode } from "./booking.ts";
 import {
   currentRetentionPractice,
@@ -502,7 +502,7 @@ export const PRIVACY_IDENTITY = {
  *
  * The date and the wording are sealed together by `PRIVACY_NOTICE_SEAL` below.
  */
-export const PRIVACY_LAST_UPDATED = "4 October 2026";
+export const PRIVACY_LAST_UPDATED = "1 December 2026";
 
 /**
  * The notice's text, as a reader meets it: title, lead, then every heading and
@@ -533,7 +533,7 @@ export function privacyNoticeDigest(notices: PrivacyNotice[]): string {
  * rather than over the build's own record because the notice carries the business's own
  * name — only a fixed composition is comparable.
  */
-export const PRIVACY_NOTICE_SEAL = "94cb76ec07ab3614";
+export const PRIVACY_NOTICE_SEAL = "01ede93e02f41e98";
 
 /* ------------------------------------------------------------------ booking copy */
 
@@ -841,7 +841,7 @@ export const UI: UiCopy = {
   fieldJobLocation: "Where is the job?",
   fieldJobDescription: "Describe what you need",
   fieldHowSoon: "How soon?",
-  fieldReachYou: "How should they reach you?",
+  fieldReachYou: "How should we reach you?",
   fieldOptional: "(optional)",
 
   legendYourDetails: "Your details",
@@ -939,7 +939,12 @@ export function composeCopy(
   // from, never a flag. A delivered site prints the client's own number, a demonstration
   // prints the record's own published one, and a fictional fixture prints a reserved
   // "example" number or none at all.
-  const phone = resolvePhone({ record, phase: delivery.mode, fictional: provenance.kind === "fictional" });
+  // A fictional example business is the one fact the contact lead and the form's failure
+  // line both have to speak from: its number is invented, so no sentence on the page may
+  // offer it as a way to reach anybody (owner's phone ruling, 4 Oct 2026). Read off the
+  // record's declared source, never typed.
+  const fictional = provenance.kind === "fictional";
+  const phone = resolvePhone({ record, phase: delivery.mode, fictional });
   const city = (record.address?.city || "").trim();
   const province = (record.address?.province || "ON").trim();
   const place = city ? `${city}, ${province}` : province;
@@ -1067,13 +1072,21 @@ export function composeCopy(
   // every page that printed only one of the two — a page claiming a detail it does not
   // show, which is the rule the build exists to keep.
   const printedDetailPhrase = printedDetails.length === 0 ? "" : `the ${printedDetails.join(" or ")}`;
+  //
+  // A **fictional** record's lead cannot send a visitor to its printed details: the number
+  // is invented and the same page tells them not to use it, so the lead says what is true
+  // instead — this is a demonstration, the form reaches us, and what is printed is an
+  // example. The sentence keeps its job (how a visitor reaches the business) on a record
+  // whose details are real, which is where "printed with it" is a fact.
   const contactIntro = businessPhase
     ? printedDetailPhrase
       ? `Send a message to ${record.name} using the form below, or use ${printedDetailPhrase} printed with it.`
       : `Send a message to ${record.name} using the form below.`
-    : printedDetailPhrase
-      ? `To reach ${record.name} itself, use ${printedDetailPhrase} printed with it.`
-      : "";
+    : fictional
+      ? `This is a demonstration page for a fictional example business: the form below sends your message to ${DEMO_OPERATOR} rather than to ${record.name}${printedDetailPhrase ? ", and the details printed here are examples" : ""}.`
+      : printedDetailPhrase
+        ? `To reach ${record.name} itself, use ${printedDetailPhrase} printed with it.`
+        : "";
 
   const formSuccess = businessPhase
     ? `Thanks — your message is on its way to ${record.name}.`
@@ -1081,9 +1094,13 @@ export function composeCopy(
 
   // The failure line names a printed contact detail only where one prints with the
   // form; a record with neither a phone number nor an email address must not be told
-  // to use a detail it does not show (four-page audit finding 9(b)).
-  const formFailure =
-    record.phone?.trim() || record.email?.trim()
+  // to use a detail it does not show (four-page audit finding 9(b)). On a **fictional**
+  // record there is no such route at all — the only details printed with the form are the
+  // example ones the page forbids using — so the line says plainly that nothing was sent
+  // and the reader can try again, which is also the one thing they can act on.
+  const formFailure = fictional
+    ? "Sorry, that didn't send. Nothing was sent, so please try again."
+    : record.phone?.trim() || record.email?.trim()
       ? "Sorry, that didn't send. Please use the contact details printed with this form."
       : "Sorry, that didn't send. Please try again.";
 
@@ -1141,7 +1158,7 @@ export function composeCopy(
   // `contactIntro` ends with — the route a visitor takes to the business itself.
   const contactCtaIntro = businessPhase
     ? `Send a message to ${record.name} using the contact page${printedDetailPhrase ? `, or use ${printedDetailPhrase} printed with it` : ""}.`
-    : `This is a demonstration site, so the message form comes to ${DEMO_OPERATOR} rather than to ${record.name}.${printedDetailPhrase ? ` To reach ${record.name} itself, use ${printedDetailPhrase} printed with it.` : ""}`;
+    : `This is a demonstration site, so the message form comes to ${DEMO_OPERATOR} rather than to ${record.name}.${printedDetailPhrase && !fictional ? ` To reach ${record.name} itself, use ${printedDetailPhrase} printed with it.` : ""}`;
 
   // The sentence under the submit button. Derived from the delivery the record
   // describes and the family it is for — never typed into the template — because it is
@@ -2018,5 +2035,141 @@ export function printedDetailClaimProblems(vars: {
       }
     }
   }
+  return problems;
+}
+
+
+/* ------------------------------------------- the demonstration's own voice, checked */
+
+/** `<p>`-stripped text, so a refusal quotes words rather than markup. */
+function plainText(html: string): string {
+  return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * The sentence shape that sends a visitor to a printed detail — "To reach Maple Avenue
+ * Barber Shop itself, use the phone number printed with it." — as it appears in a page's
+ * lead **or** in its `<meta name="description">`, which is the same sentence word for
+ * word (render.ts derives both from `contactIntro`).
+ */
+const REACH_IT_VIA_PRINTED = /to reach [^<]{0,120}?\bitself, use [^<]{0,80}?printed with it/gi;
+
+/** The failure line that points at the details printed with the form. */
+const PRINTED_FORM_DETAILS = /the contact details printed with this form/gi;
+
+/** An absolute deletion promise: "…until Site Sourced deletes it." */
+const UNTIL_SOMEONE_DELETES = /until\s+[^.<]{1,60}?\sdeletes it/gi;
+
+/** The fieldset legend that asks about a party which will not see the answer. */
+const THEY_REACH_YOU = /they reach you/i;
+
+/** The one date line a notice carries, and the date inside it. */
+const LAST_UPDATED = /Last updated:\s*([^<]*?)\./gi;
+
+/**
+ * **A demonstration speaks in its own voice, and may not contradict the page it sits on.**
+ *
+ * Six sentences the 8 December 2026 copy audit found doing exactly that, each read off the
+ * rendered pages because that is what a visitor can see:
+ *
+ *   - on a **fictional** record, a lead may not send the reader to the number printed for
+ *     the business — the number is in the reserved 555-01xx range and the same page tells
+ *     them not to use it. The `<meta name="description">` is that same sentence, so one
+ *     refusal covers both (A);
+ *   - on a **fictional** record, the form's failure line may not point at "the contact
+ *     details printed with this form", which are the example ones (B);
+ *   - no page may promise a copy is kept "until <someone> deletes it": the privacy page it
+ *     links to states the windows, and an absolute in front of them is a second, shorter
+ *     rule about the same message (C);
+ *   - on a **family B** record, no legend may ask how *they* should reach you. The message
+ *     is ours; the business named on the page will not receive it (D);
+ *   - every page that prints "Last updated:" prints the one `PRIVACY_LAST_UPDATED` date, so
+ *     a second literal cannot drift from the constant the seal guards (E).
+ *
+ *   - on a **fictional** record, a `tel:` *button* carries the `Phone (example):` label
+ *     visibly. Scoped to buttons: the printed-details row labels its own link beside it,
+ *     and the footer's small-print link is not a button (F).
+ */
+export function demoCopyProblems(vars: {
+  record: BusinessRecord;
+  /** The record's `source_kind` is `fictional` — a made-up business with no listing. */
+  fictional: boolean;
+  family: "appointment" | "inquiry";
+  pages: { file: string; html: string }[];
+}): string[] {
+  const { record, fictional, family, pages } = vars;
+  const problems: string[] = [];
+  for (const page of pages) {
+    const on = page.file;
+
+    if (fictional) {
+      for (const m of page.html.matchAll(REACH_IT_VIA_PRINTED)) {
+        problems.push(
+          `${on}: sends the reader to the details printed for ${record.name} ("${clip(plainText(m[0]))}"), but that record is a fictional example business — its number is invented, the page's own caveat says not to use it, and the form goes to ${DEMO_OPERATOR}. ` +
+            `A fictional record's lead says what is true instead: this is a demonstration, the form reaches ${DEMO_OPERATOR}, and what is printed is an example. The page's own description is the same sentence, so both are refused here.`,
+        );
+      }
+      for (const m of page.html.matchAll(PRINTED_FORM_DETAILS)) {
+        problems.push(
+          `${on}: the form's failure line points at "${plainText(m[0])}", but on a fictional record the only details printed with the form are the example ones the page forbids using. ` +
+            `Say plainly that nothing was sent and the reader can try again.`,
+        );
+      }
+    }
+
+    for (const m of page.html.matchAll(UNTIL_SOMEONE_DELETES)) {
+      problems.push(
+        `${on}: promises a copy is kept "${plainText(m[0])}". The privacy page this notice links to states the windows (a message its spam filter holds is kept 12 months, a deleted one stays recoverable 30 days more), so an absolute here is a second, different rule about the same message. ` +
+          `Drop the absolute and point at the notice that carries the detail.`,
+      );
+    }
+
+    if (fictional) {
+      // F: the biggest call action is the one a thumb hits first, so an invented number
+      // is never dialled from a *button* without the label the contact block prints.
+      // Scoped to buttons on purpose: the printed-details row labels its own link in the
+      // sentence beside it ("Phone (example): <a …>"), and the footer's small-print link
+      // is not a button — the same reasoning that makes the plan's 44px claim "every
+      // button", not every control.
+      for (const m of page.html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
+        const attrs = m[1] ?? "";
+        if (!/href="tel:/i.test(attrs) || !/\bclass="[^"]*\bbutton\b[^"]*"/i.test(attrs)) continue;
+        const visible = plainText(
+          (m[2] ?? "").replace(/<span[^>]*class="[^"]*(?:visually-hidden|sr-only|screen-reader)[^"]*"[^>]*>[\s\S]*?<\/span>/gi, ""),
+        );
+        if (visible.includes(EXAMPLE_PHONE_LABEL)) continue;
+        problems.push(
+          `${on}: the call button dialling the invented number reads "${visible}" with no example label. The number is in the reserved range and the same page forbids using it, so the control itself must say "${EXAMPLE_PHONE_LABEL}" — visibly, not in a screen-reader-only span — because the hero's call is the control a thumb reaches first.`,
+        );
+      }
+    }
+
+    if (family === "inquiry") {
+      for (const m of page.html.matchAll(/<legend>([\s\S]*?)<\/legend>/gi)) {
+        if (!THEY_REACH_YOU.test(plainText(m[1] ?? ""))) continue;
+        problems.push(
+          `${on}: a field legend asks "${plainText(m[1] ?? "")}", but "they" is ${record.name} and this page says the business will not receive the message — the message is ours, so the question about how to answer it is ours to ask.`,
+        );
+      }
+    }
+
+    for (const m of page.html.matchAll(LAST_UPDATED)) {
+      const printed = (m[1] ?? "").trim();
+      if (printed === PRIVACY_LAST_UPDATED) continue;
+      problems.push(
+        `${on}: prints "Last updated: ${printed}." but the notice's date is a single constant, ${PRIVACY_LAST_UPDATED} (PRIVACY_LAST_UPDATED in copy.ts, sealed with the wording). One document, one date — a second literal is a second claim about when it was updated.`,
+      );
+    }
+  }
+
+  // The date must be there at all: a notice that lost its "Last updated" line reads as
+  // undated, which is the one thing the seal cannot catch (the date is deliberately
+  // outside the digest).
+  if (pages.some((p) => p.file === "privacy.html") && !pages.some((p) => /Last updated:/i.test(p.html))) {
+    problems.push(
+      `no page prints a "Last updated:" line, so the privacy notice carries no date at all — the wording is sealed to ${PRIVACY_LAST_UPDATED} and the page must say so.`,
+    );
+  }
+
   return problems;
 }

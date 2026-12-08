@@ -232,7 +232,12 @@ test("the word \"published\" describing an invented number is refused, wherever 
   const b = bundle(demonstration({ source_kind: "fictional" }));
   const pages = b.pages.map((p) => ({ ...p, html: p.html.replace(/Phone \(example\):/g, "Phone (published):") }));
   const problems = guard(b, pages, true);
+  // index.html is in the list because the hero's call control now carries the label too
+  // (`heroCallLabel`, 8 Dec 2026) — the one control a thumb hits first is the one an
+  // invented number must be labelled on, so doctoring the label to "published" is refused
+  // there as well.
   expect(problems.map((p) => p.slice(0, p.indexOf(" as published")))).toEqual([
+    "index.html prints the invented number +19055550142",
     "services.html prints the invented number +19055550142",
     "about.html prints the invented number +19055550142",
     "contact.html prints the invented number +19055550142",

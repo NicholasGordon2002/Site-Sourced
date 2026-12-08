@@ -34,6 +34,7 @@ import {
   clientPhotoCredit,
   collectionProblems,
   composeCopy,
+  demoCopyProblems,
   composePrivacy,
   familyFields,
   fictionalNarrativeProblems,
@@ -3505,6 +3506,19 @@ export function complianceChecks(vars: {
   // "printed with it" has its own owner in `phoneProblems` above, and this clause leaves it
   // there — see the note on `DETAIL_CLAIM_SHAPES`.
   problems.push(...printedDetailClaimProblems({ record, pages }));
+  // The demonstration's own voice, against the page it sits on: a fictional record may not
+  // send the reader to its invented number or to "the contact details printed with this
+  // form", no page may promise a copy is kept "until someone deletes it", a family-B
+  // legend may not ask how "they" should reach you, and every notice prints one date
+  // (copy.ts, `demoCopyProblems` — the 8 Dec 2026 copy audit's six contradictions).
+  problems.push(
+    ...demoCopyProblems({
+      record,
+      fictional: copy.provenance.kind === "fictional",
+      family: copy.conversion.family,
+      pages,
+    }),
+  );
   problems.push(...formDeliveryProblems({ record, form, noticeMode: copy.formNoticeDelivery, placeholder: KEY_PLACEHOLDER }));
   // Two rules that were each missing a half. Both are checked here, on the rendered
   // pages — what a visitor can actually read:

@@ -837,6 +837,20 @@ ${lead ? `        <p class="lead">${esc(lead)}</p>\n` : ""}      </div>
     </header>`;
 }
 
+/**
+ * The hero's call control, as the words a thumb reads.
+ *
+ * On a record whose number is an **example** — a fictional fixture's reserved 555-01xx
+ * line — the control carries the same `Phone (example):` label the contact block prints,
+ * visibly rather than in a screen-reader-only span: the hero's call is the control a
+ * thumb reaches first, and the owner's ruling (4 Oct 2026) is that an invented number is
+ * never shown without its label. Every other mode keeps the plain verb, because there the
+ * number is the business's own published one.
+ */
+export function heroCallLabel(copy: DemoCopy, phone: string): string {
+  return copy.phone.mode === "example" ? `${copy.phone.label} ${phone}` : `${copy.ui.callLabel} ${phone}`;
+}
+
 /* --------------------------------------------------------------- page content */
 
 function heroSection(ctx: RenderContext): string {
@@ -862,7 +876,7 @@ function heroSection(ctx: RenderContext): string {
   // CTA band. With neither action available the paragraph is not written at all, rather
   // than left as an empty box.
   const heroActions = [
-    record.phone ? `            <a class="button button--paper" href="${tel}">${esc(copy.ui.callLabel)} ${esc(record.phone)}</a>` : "",
+    record.phone ? `            <a class="button button--paper" href="${tel}">${esc(heroCallLabel(copy, record.phone))}</a>` : "",
     ctx.fieldGuide ? "" : `            <a class="button button--ghost" href="${PAGE_SPECS.contact.file}">${esc(copy.contactLabel.label)}</a>`,
   ]
     .filter(Boolean)

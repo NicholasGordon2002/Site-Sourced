@@ -164,7 +164,7 @@ export const PROVIDERS: Record<string, FormProvider> = {
     deletion_exception: ({ service }) =>
       `If ${service}'s spam filter is holding a message, only ${service} can remove it, and ${service} releases it after 12 months.`,
     visitor_storage: ({ party }) =>
-      `Formspark emails it to ${party} and also keeps a copy in ${party}'s own Formspark account until ${party} deletes it.`,
+      `Formspark emails it to ${party} and also keeps a copy in ${party}'s own Formspark account; the privacy notice says how long it is kept and when it is deleted.`,
     url: "https://documentation.formspark.io/",
   },
   staticforms: {
