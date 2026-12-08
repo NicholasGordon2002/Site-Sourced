@@ -1074,16 +1074,17 @@ export function composeCopy(
   const printedDetailPhrase = printedDetails.length === 0 ? "" : `the ${printedDetails.join(" or ")}`;
   //
   // A **fictional** record's lead cannot send a visitor to its printed details: the number
-  // is invented and the same page tells them not to use it, so the lead says what is true
-  // instead — this is a demonstration, the form reaches us, and what is printed is an
-  // example. The sentence keeps its job (how a visitor reaches the business) on a record
-  // whose details are real, which is where "printed with it" is a fact.
+  // is invented and the same page tells them not to use it, so the lead says only what is
+  // true — this is an example page, and what it prints is invented. It deliberately does
+  // not say where the form goes: the notice beside the form says that, and R4 above is why
+  // the lead stopped repeating it. The sentence keeps its job (how a visitor reaches the
+  // business) on a record whose details are real, which is where "printed with it" is a fact.
   const contactIntro = businessPhase
     ? printedDetailPhrase
       ? `Send a message to ${record.name} using the form below, or use ${printedDetailPhrase} printed with it.`
       : `Send a message to ${record.name} using the form below.`
     : fictional
-      ? `This is a demonstration page for a fictional example business: the form below sends your message to ${DEMO_OPERATOR} rather than to ${record.name}${printedDetailPhrase ? ", and the details printed here are examples" : ""}.`
+      ? `This is an example page for a fictional business${printedDetailPhrase ? ", so the details printed here are invented" : ""}.`
       : printedDetailPhrase
         ? `To reach ${record.name} itself, use ${printedDetailPhrase} printed with it.`
         : "";

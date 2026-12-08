@@ -56,7 +56,7 @@ test("a fictional record's lead may not send the reader to the number printed fo
   expect(check([page("contact.html", description)])).toHaveLength(1);
 
   // The sentence that replaced it says what is true, and is not refused.
-  const fixed = `<p class="lead">This is a demonstration page for a fictional example business: the form below sends your message to Site Sourced rather than to ${record.name}, and the details printed here are examples.</p>`;
+  const fixed = `<p class="lead">This is an example page for a fictional business, so the details printed here are invented.</p>`;
   expect(check([page("contact.html", fixed)])).toEqual([]);
 
   // A record whose details are real keeps the sentence: it is true there, and the check is
