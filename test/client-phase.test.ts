@@ -37,6 +37,7 @@
  */
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -123,6 +124,10 @@ interface Bundle {
   record: BusinessRecord;
   ctx: RenderContext;
   pages: RenderedPage[];
+  /** The bundle's own `styles.css`, written for the phase `delivery.mode` names. */
+  css: string;
+  /** The bundle's own `site.js`, written for the same phase. */
+  js: string;
   readme: string;
   /** What `complianceChecks` says about the whole bundle, README included. */
   problems: string[];
@@ -151,13 +156,15 @@ async function render(record: BusinessRecord): Promise<Bundle> {
     generatedAt: "2026-10-17T00:00:00.000Z",
   };
   const pages = renderPages(ctx);
-  const css = renderCss(profile, slug);
-  const js = renderJs();
+  const css = renderCss(profile, slug, { phase: delivery.mode });
+  const js = renderJs(delivery.mode);
   const readme = renderEditingReadme(ctx, pages);
   return {
     record,
     ctx,
     pages,
+    css,
+    js,
     readme,
     problems: complianceChecks({ pages, record, copy, form, delivery, images, privacy, css, js, readme }),
   };
@@ -417,6 +424,43 @@ test("the booking rule fires at the check itself, in both phases", async () => {
   expect(
     bookingProblems({ ...common, booking: demoBooking, phase: "business", contactLabel: b.ctx.copy.contactLabel.label }).join(" | "),
   ).toContain("this bundle is a client's own site but its booking link points at our demonstration page");
+});
+
+/* ------------------------------ the stylesheet and the script name their phase, not ours */
+
+/**
+ * A bundle's `styles.css` and `site.js` open with a comment that names the site. It used to
+ * say "Site Sourced demo" on every build, so a client opening their own stylesheet read our
+ * proposal's phase. Both files now follow `delivery.mode` (`build.ts` passes it): the two
+ * review demos keep the opening line they were published with, byte for byte, and a
+ * delivered build carries no "demo" anywhere in either file.
+ */
+const REVIEW_DEMO_SLUGS = ["maple-avenue-barber-shop", "northshore-garden-works"];
+
+const reviewDemo = (slug: string): BusinessRecord =>
+  JSON.parse(readFileSync(join(import.meta.dir, "fixtures", `${slug}.json`), "utf8")) as BusinessRecord;
+
+test("a client's stylesheet and script never say \"demo\", and both review demos still do", async () => {
+  const b = await client();
+  const slug = b.record.slug ?? "client-phase-fixture";
+  expect(b.ctx.delivery.mode).toBe("business");
+  // Not one occurrence, anywhere in either file — not only in the first line.
+  expect(b.css.toLowerCase()).not.toContain("demo");
+  expect(b.js.toLowerCase()).not.toContain("demo");
+  // And the opening line is the site's own name, as the stylesheet has always written it.
+  expect(b.css.startsWith(`/* Site Sourced stylesheet — ${slug}\n`)).toBe(true);
+  expect(b.js.startsWith("/* Site Sourced — contact form. No dependencies, no tracking, no storage. */\n")).toBe(true);
+
+  // Both review demos keep today's wording, byte for byte.
+  for (const demoSlug of REVIEW_DEMO_SLUGS) {
+    const css = renderCss(profileFor(reviewDemo(demoSlug)), demoSlug);
+    expect(css.startsWith(`/* Site Sourced demo stylesheet — ${demoSlug}\n`)).toBe(true);
+    expect(renderJs().startsWith("/* Site Sourced demo — contact form. No dependencies, no tracking, no storage. */\n")).toBe(true);
+  }
+
+  // The assertions above can go red: with the phase not threaded through, both files carry it.
+  expect(renderCss(b.ctx.profile, slug, { phase: "demo" })).toContain("Site Sourced demo stylesheet");
+  expect(renderJs("demo")).toContain("Site Sourced demo — contact form");
 });
 
 /* --------------------------------------------------- can every check above actually go red */

@@ -4290,13 +4290,17 @@ export async function buildBundle(record: BusinessRecord, opts: BuildOptions): P
    */
   const hasServiceCardImages = images.some((image) => image.role === "service" && image.file);
   const css = renderCss(profile, slug, {
+    /* The stylesheet's opening line names the phase this bundle is in: a client opens their
+       own styles.css and reads the site they own, never the word "demo". A demonstration
+       keeps the line it has always had, byte for byte. */
+    phase: delivery.mode,
     ...(cardAction.enabled ? { serviceCardAction: cardAction.shape } : {}),
     ...(ghost.enabled ? { ghostControls: true } : {}),
     ...(graphics.enabled ? { graphics: true } : {}),
     ...(hasServiceCardImages ? { serviceCardImages: true } : {}),
     ...(theme.enabled ? { theme: true } : {}),
   });
-  const js = renderJs();
+  const js = renderJs(delivery.mode);
   const favicon = renderFavicon(record, profile);
   const readme = renderEditingReadme(ctx, pages);
 

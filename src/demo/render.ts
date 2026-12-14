@@ -46,7 +46,7 @@ import { isWebpVariant } from "./images.ts";
 import { familyFields, normaliseHours, normaliseServices, slugify } from "./copy.ts";
 import { BOOKING_ANCHOR_CLASS, BOOKING_ARROW, type BookingMode } from "./booking.ts";
 import { clientPhotoCredit, illustrationLabel, isClientSuppliedImage, isIllustrativeImage, serviceCardIllustrationLabel } from "./copy.ts";
-import type { FormDelivery } from "./delivery.ts";
+import type { FormDelivery, FormDeliveryMode } from "./delivery.ts";
 import type { FieldGroup, FieldSpec } from "./fields.ts";
 import { SECTION_ORDER, extrasLines, type SectionId, type ServiceCardShape } from "./family-render.ts";
 import { serviceActionLabel } from "./family.ts";
@@ -1488,6 +1488,14 @@ export function renderCss(
   slug: string,
   options: {
     /**
+     * **The phase the stylesheet's first line is written for** (`delivery.mode`, derived by
+     * `resolveDelivery`). Absent — the default, and every demonstration — writes the
+     * stylesheet's opening line exactly as it always has, the word "demo" included.
+     * `business` writes the same line without it: a client opens their own stylesheet and
+     * reads the site they own, not the phase we built it in.
+     */
+    phase?: FormDeliveryMode;
+    /**
      * Append the card variant's rules for this shape (`service-card-action.ts`). Absent —
      * the default, and every published build — writes the stylesheet byte for byte as it
      * is, so the opt-in changes no page of any bundle. `whole-card` writes the 9 Oct bar's
@@ -1523,7 +1531,7 @@ export function renderCss(
     theme?: boolean;
   } = {},
 ): string {
-  return `/* Site Sourced demo stylesheet — ${slug}
+  return `/* Site Sourced ${options.phase === "business" ? "" : "demo "}stylesheet — ${slug}
    Plain CSS: no framework, no preprocessor, no @import, and nothing fetched from
    the network. The two fonts live in fonts/, beside this file, and are served from
    the same folder. The business's category supplies the four accent values; every
@@ -2448,9 +2456,12 @@ ${options.serviceCardAction ? serviceCardActionCss(options.serviceCardAction) : 
  * The page's only script: post the form, show the outcome. It keeps no copy of
  * anything, writes nothing to storage, and sets no analytics. Loaded from a local
  * file — nothing here is fetched from a third party. Only the contact page loads it.
+ *
+ * Its first line names the phase (`delivery.mode`): a demonstration's script says so, a
+ * client's script carries the site's own name and not the word "demo".
  */
-export function renderJs(): string {
-  return `/* Site Sourced demo — contact form. No dependencies, no tracking, no storage. */
+export function renderJs(phase: FormDeliveryMode = "demo"): string {
+  return `/* Site Sourced ${phase === "business" ? "" : "demo "}— contact form. No dependencies, no tracking, no storage. */
 (function () {
   "use strict";
 
