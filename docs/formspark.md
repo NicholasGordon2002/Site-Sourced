@@ -155,3 +155,17 @@ claim we make; each is a limit of what this file can support.
 - https://documentation.formspark.io/customization/notification-email.html
 - https://documentation.formspark.io/api/reference.html
 - dashboard.formspark.io — form `nsPQBCgbx`, Settings → Notifications (recipient list)
+
+## Re-read 21 December 2026 — the spam page's own words
+
+`https://documentation.formspark.io/setup/spam-protection.html` was read in a browser on
+21 December 2026 (it is a rendered app; `curl` returns no article text):
+
+> "An empty submission is discarded. Every other rejected submission is kept for you to review."
+> "A submission rejected as spam lands under Spam instead of Inbox."
+> "Rejected submissions stay there for up to 30 days. To recover one, use Mark as non-spam: it moves
+> to your inbox and counts against your submission quota."
+
+So the table's "12 months; visible to the customer for 30 days" row is right on both counts, and the
+notice no longer says a held message "cannot be deleted earlier" or that Formspark "never removes it
+by itself" — neither claim is on either page.
