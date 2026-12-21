@@ -502,7 +502,7 @@ export const PRIVACY_IDENTITY = {
  *
  * The date and the wording are sealed together by `PRIVACY_NOTICE_SEAL` below.
  */
-export const PRIVACY_LAST_UPDATED = "1 December 2026";
+export const PRIVACY_LAST_UPDATED = "21 December 2026";
 
 /**
  * The notice's text, as a reader meets it: title, lead, then every heading and
@@ -533,7 +533,7 @@ export function privacyNoticeDigest(notices: PrivacyNotice[]): string {
  * rather than over the build's own record because the notice carries the business's own
  * name — only a fixed composition is comparable.
  */
-export const PRIVACY_NOTICE_SEAL = "01ede93e02f41e98";
+export const PRIVACY_NOTICE_SEAL = "40560d5ad4e66969";
 
 /* ------------------------------------------------------------------ booking copy */
 
@@ -1670,17 +1670,17 @@ export function privacyNoticeProblems(vars: {
   }
 
   // The one deletion promise the provider makes impossible — a message its spam filter
-  // is holding, which it keeps for 12 months and will not release early
-  // (`docs/formspark.md`). A sentence that names a held-back message and promises *we*
-  // will delete it, with nothing in the sentence saying we cannot, is the offer
-  // `research/privacy-wording.md` §4.2 says we can never keep. It is checked across the
-  // whole notice because that promise does not sit in one section: the retention
-  // section states the provider's limit and "Your choices" is where the promise would be
+  // rejects, which is held under Spam for up to 30 days and only the account holder can
+  // mark as not spam (`docs/formspark.md`). A sentence that names a held-back message and
+  // promises *we* will delete it, with nothing in the sentence saying who can, is the
+  // offer `research/privacy-wording.md` §4.2 says we can never keep. It is checked across
+  // the whole notice because that promise does not sit in one section: the retention
+  // section states the provider's facts and "Your choices" is where the promise would be
   // made.
   for (const sentence of text.split(/(?<=[.!?])\s+/)) {
     if (!HELD_MESSAGE.test(sentence) || !DELETE_PROMISE.test(sentence) || HELD_MESSAGE_CAVEAT.test(sentence)) continue;
     problems.push(
-      `the privacy notice promises a deletion we cannot perform: "${sentence.trim()}". ${service} holds a message its spam filter sets aside for 12 months and will not release it early, so an offer to delete one is a promise nothing can keep. Say who can remove it and when, and offer the visitor no more than that.`,
+      `the privacy notice promises a deletion we cannot perform: "${sentence.trim()}". ${service} holds a message its spam filter rejects under Spam for up to 30 days, where only the account holder can mark it as not spam, so an offer to delete one is a promise nothing can keep. Say who can act on it and for how long, and offer the visitor no more than that.`,
     );
   }
 
@@ -2120,7 +2120,7 @@ export function demoCopyProblems(vars: {
 
     for (const m of page.html.matchAll(UNTIL_SOMEONE_DELETES)) {
       problems.push(
-        `${on}: promises a copy is kept "${plainText(m[0])}". The privacy page this notice links to states the windows (a message its spam filter holds is kept 12 months, a deleted one stays recoverable 30 days more), so an absolute here is a second, different rule about the same message. ` +
+        `${on}: promises a copy is kept "${plainText(m[0])}". The privacy page this notice links to states the windows (a message its spam filter rejects is held under Spam for up to 30 days, and a deleted message stays recoverable for a further 30 days), so an absolute here is a second, different rule about the same message. ` +
           `Drop the absolute and point at the notice that carries the detail.`,
       );
     }

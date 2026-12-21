@@ -157,12 +157,12 @@ export const PROVIDERS: Record<string, FormProvider> = {
       "The form service also records what comes with any web form, without you typing it: your IP address (the number that identifies the connection you are using), an approximate location worked out from that address, and basic request information such as your browser and the page or site you came from.",
     ],
     retention_facts: ({ service }) => [
-      `Your message is kept in ${service}'s account until it is deleted there, and ${service} never removes it by itself.`,
-      `A message its spam filter sets aside is kept for 12 months and cannot be deleted earlier, and a deleted message stays recoverable in ${service}'s records for a further 30 days.`,
+      `Your message is kept in ${service}'s account, and ${service}'s own privacy policy says it keeps submissions for 12 months.`,
+      `A message its spam filter rejects is not delivered: it is held under Spam, stays there for up to 30 days, and can be marked as not spam to move it to the inbox. A deleted message stays recoverable in ${service}'s records for a further 30 days.`,
       `${service} also keeps the IP address and approximate location it recorded for 12 months, whether or not your message is still there.`,
     ],
     deletion_exception: ({ service }) =>
-      `If ${service}'s spam filter is holding a message, only ${service} can remove it, and ${service} releases it after 12 months.`,
+      `If ${service}'s spam filter has rejected a message, it is not delivered: it waits under Spam for up to 30 days, where the account holder can mark it as not spam.`,
     visitor_storage: ({ party }) =>
       `Formspark emails it to ${party} and also keeps a copy in ${party}'s own Formspark account; the privacy notice says how long it is kept and when it is deleted.`,
     url: "https://documentation.formspark.io/",

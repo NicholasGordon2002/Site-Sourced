@@ -95,7 +95,7 @@ test("no page may promise a copy is kept until someone deletes it", () => {
 
   // The decoy: the privacy notice's own provider fact is not this shape ("until it is
   // deleted there" is a statement of what the service does, not an absolute about us).
-  const fact = `<p>Your message is kept in Formspark's account until it is deleted there, and Formspark never removes it by itself.</p><p class="muted updated">Last updated: ${PRIVACY_LAST_UPDATED}.</p>`;
+  const fact = `<p>Your message is kept in Formspark's account, and Formspark's own privacy policy says it keeps submissions for 12 months.</p><p class="muted updated">Last updated: ${PRIVACY_LAST_UPDATED}.</p>`;
   expect(check([page("privacy.html", fact)])).toEqual([]);
 });
 
@@ -146,7 +146,7 @@ test("the notice's date is one constant, and a second literal is refused", () =>
   const shipped = `<p class="muted updated">Last updated: 4 October 2026.</p>`;
   const problems = check([page("privacy.html", shipped)]);
   expect(problems).toHaveLength(1);
-  expect(problems[0]).toContain('prints "Last updated: 4 October 2026." but the notice\'s date is a single constant, 1 December 2026');
+  expect(problems[0]).toContain(`prints "Last updated: 4 October 2026." but the notice's date is a single constant, ${PRIVACY_LAST_UPDATED}`);
 
   const now = `<p class="muted updated">Last updated: ${PRIVACY_LAST_UPDATED}.</p>`;
   expect(check([page("privacy.html", now)])).toEqual([]);
