@@ -28,7 +28,7 @@
  */
 
 import { normaliseAddress } from "./addresses.ts";
-import type { ResolvedForm } from "./forms.ts";
+import { DEMO_FORM_KEY_VAR, DEMO_FORMSPARK_FORM_ID, type ResolvedForm } from "./forms.ts";
 import type { BusinessRecord, FormDeliveryClaim } from "./types.ts";
 
 /**
@@ -115,6 +115,44 @@ export function resolveDelivery(record: BusinessRecord, form: ResolvedForm): For
 }
 
 /**
+ * A **delivered** site's form must not post to Site Sourced's own demonstration Formspark
+ * form (`DEMO_FORMSPARK_FORM_ID`, the id `SS_FORMSPARK_FORM_ID` holds for the demos).
+ *
+ * The first-client rehearsal of 22 Dec 2026 built the client fixture with
+ * `form_access_key: "env:SS_FORMSPARK_FORM_ID"`; the variable resolved from the pipeline's
+ * `.env.local` and the delivered bundle's form posted to `submit-form.com/nsPQBCgbx` — our
+ * own live demo form — with nothing refusing it. A client's messages would have landed in
+ * our demo inbox, not the client's.
+ *
+ * Refused when the record names the demo's variable (`env:SS_FORMSPARK_FORM_ID`), when the
+ * resolved key is the demo id, or when the endpoint carries the demo id in its path (a record
+ * may set `form_endpoint` outright). Demo-phase bundles post to the demo form by design and
+ * are not this check's business — `formDeliveryProblems` only calls it for `business` mode.
+ */
+export function demoFormLeakProblems(vars: { record: BusinessRecord; form: ResolvedForm }): string[] {
+  const { record, form } = vars;
+  const problems: string[] = [];
+
+  const declared = (record.form_access_key ?? "").trim();
+  // Stated from the constant, never read from the environment: the verdict must not change
+  // with whatever `SS_FORMSPARK_FORM_ID` happens to be set to in the shell (or in another
+  // test in the same process). The variable-name clause catches the demos' own declaration.
+  const namesDemoVar = declared === `env:${DEMO_FORM_KEY_VAR}`;
+  const resolvedKey = (form.key ?? "").trim();
+  const postsToDemo = resolvedKey === DEMO_FORMSPARK_FORM_ID || form.endpoint.includes(`/${DEMO_FORMSPARK_FORM_ID}`);
+
+  if (namesDemoVar || postsToDemo) {
+    problems.push(
+      `a delivered site's form must not post to Site Sourced's own demonstration Formspark form (${DEMO_FORMSPARK_FORM_ID}): ` +
+        `the record's form_access_key ${JSON.stringify(declared)} resolves to "${resolvedKey}" and the form would post to ${form.endpoint} — ` +
+        `the form our demonstrations use, so a client's messages would land in Site Sourced's demo inbox, not the client's. ` +
+        `Set form_access_key to the client's own Formspark form id (a literal, or env:VARIABLE naming their own key) — never the demo form or the ${DEMO_FORM_KEY_VAR} variable our demos read.`,
+    );
+  }
+  return problems;
+}
+
+/**
  * The form's own guard-rail problems, as sentences a build can print.
  *
  * Called from the single compliance self-check in `build.ts` — this is not a
@@ -127,7 +165,9 @@ export function resolveDelivery(record: BusinessRecord, form: ResolvedForm): For
  *   - the record asserts delivery to the business while delivering elsewhere
  *     (or the reverse),
  *   - the notice the page carries does not match the delivery the record and
- *     endpoint actually describe.
+ *     endpoint actually describe,
+ *   - a **business-phase** bundle posting to Site Sourced's own demonstration form
+ *     (`demoFormLeakProblems` below).
  *
  * Whether an address can work at all is **not** decided here. That is one rule
  * covering two addresses — the form's recipient and every address a page prints as a
@@ -159,6 +199,10 @@ export function formDeliveryProblems(vars: {
   }
 
   const actual = resolveDelivery(record, form);
+
+  // A delivered site must never post to Site Sourced's own demonstration form — the
+  // rehearsal of 22 Dec 2026 had a client fixture posting to our live demo form.
+  if (actual.mode === "business") problems.push(...demoFormLeakProblems({ record, form }));
 
   if (noticeMode !== actual.mode) {
     problems.push(
