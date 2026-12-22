@@ -16,6 +16,7 @@
  *   (b) `form_recipient` pointing at our own inbox                      -> `demo`
  *   (c) a `form_delivery` claim the endpoint contradicts                -> refused
  *   (d) a recipient that cannot receive mail (a reserved domain)        -> refused
+ *   (e) a delivered (business-phase) form posting to our demo form      -> refused
  *
  * (a) and (b) are the derivation; (c) and (d) are the cases where the derivation
  * and the record could disagree, and the guard's answer there is to fail the build
@@ -27,7 +28,7 @@ import { undeliverableAddressProblems } from "../src/demo/addresses.ts";
 import { composeCopy, guardCopy } from "../src/demo/copy.ts";
 import { isUndeliverable, resolveDelivery } from "../src/demo/delivery.ts";
 import { formDeliveryProblems } from "../src/demo/delivery.ts";
-import { KEY_PLACEHOLDER, resolveForm } from "../src/demo/forms.ts";
+import { DEMO_FORM_KEY_VAR, DEMO_FORMSPARK_FORM_ID, KEY_PLACEHOLDER, resolveForm } from "../src/demo/forms.ts";
 import type { BusinessRecord } from "../src/demo/types.ts";
 import { resolveBuildParts } from "../src/demo/build.ts";
 
@@ -169,4 +170,68 @@ test("a recipient of `mailto:` and mixed case is still compared as the same addr
   const rec = record({ form_recipient: `MAILTO:${BUSINESS_EMAIL.toUpperCase()}`, form_delivery: "business" });
   expect(resolveDelivery(rec, resolveForm(rec)).mode).toBe("business");
   expect(problemsFor(rec)).toEqual([]);
+});
+
+// (e) A delivered site's form must never post to Site Sourced's own demonstration
+// Formspark form. The first-client rehearsal (22 Dec 2026) built the client fixture with
+// `form_access_key: "env:SS_FORMSPARK_FORM_ID"`, the variable resolved from the pipeline's
+// `.env.local`, and the delivered bundle's form posted to our live demo form.
+test("(e) a delivered site whose form reads the demo's form variable is refused", () => {
+  const before = process.env[DEMO_FORM_KEY_VAR];
+  process.env[DEMO_FORM_KEY_VAR] = DEMO_FORMSPARK_FORM_ID; // exactly what .env.local supplies
+  try {
+    const rec = record({
+      form_recipient: BUSINESS_EMAIL,
+      form_delivery: "business",
+      form_access_key: `env:${DEMO_FORM_KEY_VAR}`,
+    });
+    expect(resolveDelivery(rec, resolveForm(rec)).mode).toBe("business");
+    const joined = problemsFor(rec).join(" | ");
+    expect(joined).toContain("a delivered site's form must not post to Site Sourced's own demonstration Formspark form");
+    expect(joined).toContain(`never the demo form or the ${DEMO_FORM_KEY_VAR} variable our demos read`);
+  } finally {
+    if (before === undefined) delete process.env[DEMO_FORM_KEY_VAR];
+    else process.env[DEMO_FORM_KEY_VAR] = before;
+  }
+});
+
+test("(e) a delivered site whose form key or endpoint is the demo form id is refused, however it is written", () => {
+  const literal = record({
+    form_recipient: BUSINESS_EMAIL,
+    form_delivery: "business",
+    form_access_key: DEMO_FORMSPARK_FORM_ID,
+  });
+  expect(problemsFor(literal).join(" | ")).toContain("must not post to Site Sourced's own demonstration Formspark form");
+
+  const viaEndpoint = record({
+    form_recipient: BUSINESS_EMAIL,
+    form_delivery: "business",
+    form_access_key: "client-form-id",
+    form_endpoint: `https://submit-form.com/${DEMO_FORMSPARK_FORM_ID}`,
+  });
+  expect(problemsFor(viaEndpoint).join(" | ")).toContain("must not post to Site Sourced's own demonstration Formspark form");
+});
+
+test("(e) a delivered site with the client's own form key is allowed, and a demo on the demo form is untouched", () => {
+  const before = process.env.CLIENT_FORMSPARK_FORM_ID;
+  process.env.CLIENT_FORMSPARK_FORM_ID = "client-own-form-id";
+  try {
+    const delivered = record({
+      form_recipient: BUSINESS_EMAIL,
+      form_delivery: "business",
+      form_access_key: "env:CLIENT_FORMSPARK_FORM_ID",
+    });
+    expect(problemsFor(delivered)).toEqual([]);
+  } finally {
+    if (before === undefined) delete process.env.CLIENT_FORMSPARK_FORM_ID;
+    else process.env.CLIENT_FORMSPARK_FORM_ID = before;
+  }
+
+  // The demonstration phase posts to our own form by design: no clause of this check fires.
+  const demo = record({
+    form_delivery: "demo",
+    form_access_key: DEMO_FORMSPARK_FORM_ID,
+  });
+  expect(resolveDelivery(demo, resolveForm(demo)).mode).toBe("demo");
+  expect(problemsFor(demo)).toEqual([]);
 });

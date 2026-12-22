@@ -265,6 +265,19 @@ export interface ResolvedForm {
 export const KEY_PLACEHOLDER = "REPLACE_WITH_PROVIDER_ACCESS_KEY";
 
 /**
+ * Site Sourced's own demonstration Formspark form (`docs/formspark.md`).
+ *
+ * Every demo fixture names it through `env:SS_FORMSPARK_FORM_ID`, the variable in the
+ * gitignored `.env.local`. The id is stated here too so a **delivered** (business-phase)
+ * build can refuse to post to it even when the variable is unset or holds something else —
+ * the first-client rehearsal of 22 Dec 2026 built the client fixture with
+ * `form_access_key: "env:SS_FORMSPARK_FORM_ID"` and its form posted to this form, our own.
+ */
+export const DEMO_FORMSPARK_FORM_ID = "nsPQBCgbx";
+/** The environment variable the demos read their Formspark id from. */
+export const DEMO_FORM_KEY_VAR = "SS_FORMSPARK_FORM_ID";
+
+/**
  * Turn the record's form fields into a concrete endpoint. `env:NAME` in
  * `form_access_key` reads the value from the environment (the CLI also loads a
  * gitignored `.env.local` — see README), so a real key never has to be committed
