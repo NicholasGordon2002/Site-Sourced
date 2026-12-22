@@ -1950,7 +1950,13 @@ function headerLinks(header: string): { attrs: string; inner: string }[] {
  *      class whose own rule declares at least 2.75rem;
  *   6. **an inline handler** (`onclick=` and friends) — the demos work without JavaScript,
  *      and an inline handler is script the self-containment check cannot see, because
- *      `externalReferenceProblems` reads `<script>` tags.
+ *      `externalReferenceProblems` reads `<script>` tags;
+ *   7. **an action that leaves the site without `target="_blank"` and
+ *      `rel="noopener noreferrer"`** — the header action is the same destination the body
+ *      booking anchor opens in a new tab, and a page we do not control must not be able to
+ *      reach back into this one through `window.opener`. `external` is
+ *      `primaryActionLabel(record, copy).external`, the same value the renderer reads, so
+ *      the check and the page cannot disagree about whether the action leaves the site.
  *
  * The stylesheet is passed in and read explicitly, never assumed: a caller with no CSS
  * gets the markup clauses and makes no height claim — the convention `phoneMenuProblems`
@@ -1962,6 +1968,8 @@ export function headerActionProblems(vars: {
   label: string;
   /** `primaryActionHref(record)` — the record's booking page, or the contact page. */
   href: string;
+  /** `primaryActionLabel(record, copy).external` — true when the action leaves the site. */
+  external: boolean;
   css?: string;
 }): string[] {
   const problems: string[] = [];
@@ -2013,6 +2021,15 @@ export function headerActionProblems(vars: {
       if (!vars.pages.some((one) => one.file === target)) {
         problems.push(
           `${page.file}: the header action points at "${href}", which is not a page in this bundle (${vars.pages.map((one) => one.file).join(", ")}). A link to a file we never built is a 404 on the demo's most prominent control.`,
+        );
+      }
+    }
+    if (vars.external) {
+      const target = attrOf(link.attrs, "target");
+      const rel = attrOf(link.attrs, "rel");
+      if (target !== "_blank" || !/\bnoopener\b/.test(rel) || !/\bnoreferrer\b/.test(rel)) {
+        problems.push(
+          `${page.file}: the header action leaves the site (${vars.href}) without target="_blank" rel="noopener noreferrer" (target=${JSON.stringify(target)}, rel=${JSON.stringify(rel)}). It is the same destination the body booking anchor opens in a new tab — a page we do not control must not be able to reach back into this one through window.opener.`,
         );
       }
     }
@@ -3684,6 +3701,7 @@ export function complianceChecks(vars: {
          unchanged, which is the property the owner signed off on 7 Oct. */
       label: primaryActionLabel(record, copy).label,
       href: primaryActionHref(record, copy.booking),
+      external: primaryActionLabel(record, copy).external,
       css: vars.css ?? "",
     }),
   );
@@ -4135,6 +4153,11 @@ export async function buildBundle(record: BusinessRecord, opts: BuildOptions): P
     warnings.push(`booking mode ${copy.booking.mode}: ${copy.booking.basis}. The link and its notice sit above the form on the contact pages; the header slot is unchanged on a demonstration.`);
   }
   warnings.push(`provenance: ${copy.provenance.basis}.`);
+  if (delivery.mode === "business" && copy.provenance.kind === "public-listings") {
+    warnings.push(
+      `unconfirmed details: this delivered site's details were read from public listings (source_kind "public-listings") and have not been confirmed by the client — a delivered site carries no printed-details caveat, so the hand-over read-back is mandatory: read every printed detail back to the client and correct the record before hand-over.`,
+    );
+  }
   warnings.push(
     practice
       ? `retention practice: "${practice.cadence}" — ${practice.routine} (${practice.declaration}, read from ${practice.source}). The privacy notice's retention sentence is composed from this and nothing else.`
@@ -4719,20 +4742,38 @@ export async function buildBundle(record: BusinessRecord, opts: BuildOptions): P
       placement: copy.booking.mode === "none"
         ? null
         : "in the page body, directly above <form class=\"contact-form\">, with the demonstration notice immediately below it as .form-note small print at the form's 34rem measure — not a second .notice box, because the delivery notice above the form is the page's single boxed compliance notice (lead correction C2)",
+      /* Body anchors only: the pages that carry one directly above the form. On a delivered
+         bundle the pages that carry no body anchor are not empty-handed — the header's
+         action points at the same booking page there, which `header` below records. */
       carries: pages.filter((page) => bookingBelongs(page.file, PAGE_SPECS.contact.file)).filter((page) => copy.booking.external).map((page) => page.file),
       omitted: pages.filter((page) => !bookingBelongs(page.file, PAGE_SPECS.contact.file)).map((page) => ({
         file: page.file,
         why:
           page.id === "privacy"
             ? "a privacy notice prints none of the business's details and offers no booking"
-            : "the header slot stays the contact action on a demonstration, and the notice that keeps a demonstration link honest has to be readable before the tap — so no other page carries an anchor",
+            : copy.booking.mode === "business"
+              ? `carries no booking anchor in the page body: the body anchor sits only on the contact pages, directly above the form. This page carries the header action instead, pointing at the same destination (${copy.booking.href}) — see header`
+              : "the header slot stays the contact action on a demonstration, and the notice that keeps a demonstration link honest has to be readable before the tap — so no other page carries an anchor",
       })),
       privacy_sentence: copy.booking.privacy || null,
-      header: {
-        slot: "unchanged while booking mode is demo",
-        label: copy.contactLabel.label,
-        href: PAGE_SPECS.contact.file,
-      },
+      /* Where the header's action points, what it says and how it opens — the slot a
+         delivered bundle's index, services and about pages use to reach the client's
+         booking page. On a demonstration the slot is the contact action, unchanged. */
+      header:
+        copy.booking.mode === "business"
+          ? {
+              slot: "the page's primary action: the client's own booking page, on every page except the privacy notice and the contact section",
+              label: primaryActionLabel(record, copy).label,
+              href: primaryActionHref(record, copy.booking),
+              carries: pages.filter((page) => headerActionBelongs(page.id)).map((page) => page.file),
+              target: "_blank",
+              rel: "noopener noreferrer",
+            }
+          : {
+              slot: "unchanged while booking mode is demo",
+              label: copy.contactLabel.label,
+              href: PAGE_SPECS.contact.file,
+            },
       basis_note:
         "A booking link is a plain anchor that leaves the site: https only, target=\"_blank\" with rel=\"noopener noreferrer\", no iframe, embed, script or stylesheet rule, and the arrow is a text glyph. bookingProblems refuses a business's booking page in the demonstration phase, our demonstration page in a delivered site, anything but https, a link on a page that should not carry it, a label that is not the derived one, a demonstration notice that is missing, doubled, moved away from the link or naming another business, a changed header slot while the bundle is a proposal, and any iframe/embed/object. The control's class must also be one the 44px audit measures (bookingAnchorSizeProblems): the first draft's button--ghost was neither measured nor visible on paper.",
     },

@@ -712,7 +712,13 @@ function headerActionBlock(ctx: RenderContext, id: PageId | null): string {
   // the contact page and not the privacy notice either. Its header is the same shape as
   // an inner page's header — the demo's own action slot, unchanged (lead ruling, 8 Oct).
   if (id !== null && !headerActionBelongs(id)) return "";
-  return `          <a class="call-button ${HEADER_ACTION_CLASS}" href="${esc(primaryActionHref(record, copy.booking))}">${esc(primaryActionLabel(record, copy).label)}</a>`;
+  const action = primaryActionLabel(record, copy);
+  // An action that leaves the site leaves it the way the body booking anchor does: a new
+  // tab with `rel="noopener noreferrer"`, so a page we do not control cannot reach back
+  // into this one through `window.opener`. An internal action (the contact page) opens in
+  // place and carries neither attribute.
+  const newTab = action.external ? ` target="_blank" rel="noopener noreferrer"` : "";
+  return `          <a class="call-button ${HEADER_ACTION_CLASS}" href="${esc(primaryActionHref(record, copy.booking))}"${newTab}>${esc(action.label)}</a>`;
 }
 
 function headerBlock(ctx: RenderContext, id: PageId | null): string {

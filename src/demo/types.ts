@@ -418,7 +418,16 @@ export interface DemoManifest {
     /** The privacy page's booking paragraph, or null when there is no booking link. */
     privacy_sentence: string | null;
     /** The header slot's own words, recorded because they must **not** move in demo mode. */
-    header: { slot: string; label: string; href: string };
+    header: {
+      slot: string;
+      label: string;
+      href: string;
+      /** Pages whose header carries this action (recorded on a delivered bundle). */
+      carries?: string[];
+      /** How the action opens (recorded on a delivered bundle: the booking link leaves the site). */
+      target?: string | null;
+      rel?: string | null;
+    };
     basis_note: string;
   };
   /**

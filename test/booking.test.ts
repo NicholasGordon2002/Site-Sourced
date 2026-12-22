@@ -230,7 +230,7 @@ test("the honest client build passes: a business link on a delivered site", () =
     `<p class="cta-actions"><a class="link-quiet link-quiet--inline" href="contact.html">`,
   );
   expect(pageOf(set, "index.html")).toContain(
-    `<a class="call-button header-action" href="https://calendar.example.com/example-barber-shop">`,
+    `<a class="call-button header-action" href="https://calendar.example.com/example-barber-shop" target="_blank" rel="noopener noreferrer">`,
   );
 });
 

@@ -241,7 +241,7 @@ test("the delivered header slot and the CTA band's downstep are rendered, not ju
   for (const file of ["index.html", "about.html"]) {
     const html = page(b, file);
     // The header's action slot takes the client's own booking page and says so.
-    expect(html).toContain(`<a class="call-button header-action" href="${booking}">`);
+    expect(html).toContain(`<a class="call-button header-action" href="${booking}" target="_blank" rel="noopener noreferrer">`);
     expect(html).toContain("Book on Delivered Fixture Barber Shop&#39;s own booking page</a>");
     // …so the band below it steps down to the quiet link (lead correction C3, 8 Oct):
     // one ink pill per page, and the two no longer compete at the same weight.

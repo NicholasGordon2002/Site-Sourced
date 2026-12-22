@@ -333,6 +333,24 @@ test("the record carries the bases the CLI's --summary omits — the build's own
   });
 });
 
+test("a delivered bundle built from public listings says the hand-over read-back is mandatory", async () => {
+  await temp(async (tmp) => {
+    // A delivered site whose details were read off public listings: the page carries no
+    // printed-details caveat (a client's own site is not a proposal), so the record has to
+    // say the details are still unconfirmed and the read-back is what makes them true.
+    const listings = await build({ ...DELIVERED, source_kind: "public-listings" }, tmp);
+    expect(listings.warnings.join(" | ")).toContain("hand-over read-back is mandatory");
+    // The client-supplied delivered bundle, and a fictional demonstration, say nothing of it.
+    const supplied = await build(DELIVERED, tmp);
+    expect(supplied.warnings.join(" | ")).not.toContain("hand-over read-back");
+    const fictional = await build(
+      { ...DELIVERED, source_kind: "fictional", form_recipient: OUR_INBOX, form_delivery: "demo", booking_url: "" },
+      tmp,
+    );
+    expect(fictional.warnings.join(" | ")).not.toContain("hand-over read-back");
+  });
+});
+
 test("a demonstration writes no record beside the folder: its record is manifest.json inside it", async () => {
   await temp(async (tmp) => {
     const demo = await build(DEMONSTRATION, tmp);

@@ -289,7 +289,7 @@ test("the README that ships with a client's site is the client's own instruction
 test("the header's primary-action slot carries the client's booking page under the business label", async () => {
   const b = await client();
   const html = page(b, "index.html");
-  const expected = `<a class="call-button header-action" href="${BOOKING_URL}">${esc(BUSINESS_LABEL)}</a>`;
+  const expected = `<a class="call-button header-action" href="${BOOKING_URL}" target="_blank" rel="noopener noreferrer">${esc(BUSINESS_LABEL)}</a>`;
   expect(html).toContain(expected);
   const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
   expect(header).toContain(expected);
