@@ -84,6 +84,8 @@ interface Rendered {
    */
   actionLabel: string;
   actionHref: string;
+  /** `primaryActionLabel(record, copy).external` — true when the action leaves the site. */
+  actionExternal: boolean;
 }
 function render(record: BusinessRecord = FICTIONAL): Rendered {
   // The configured demonstration booking page, exactly as the build boundary reads it —
@@ -108,6 +110,7 @@ function render(record: BusinessRecord = FICTIONAL): Rendered {
     href: primaryActionHref(record),
     actionLabel: primaryActionLabel(record, copy).label,
     actionHref: primaryActionHref(record, copy.booking),
+    actionExternal: primaryActionLabel(record, copy).external,
   };
 }
 
@@ -115,9 +118,9 @@ const edit = (pages: RenderedPage[], file: string, from: string | RegExp, to: st
   pages.map((page) => (page.file === file ? { ...page, html: page.html.replace(from, to) } : page));
 const editAll = (pages: RenderedPage[], from: string | RegExp, to: string): RenderedPage[] =>
   pages.map((page) => ({ ...page, html: page.html.replace(from, to) }));
-const withoutStylesheet = (vars: { pages: RenderedPage[]; label: string; href: string; css?: string }) =>
-  headerActionProblems({ pages: vars.pages, label: vars.label, href: vars.href }).join(" | ");
-const problems = (vars: { pages: RenderedPage[]; label: string; href: string; css?: string }) =>
+const withoutStylesheet = (vars: { pages: RenderedPage[]; label: string; href: string; external: boolean; css?: string }) =>
+  headerActionProblems({ pages: vars.pages, label: vars.label, href: vars.href, external: vars.external }).join(" | ");
+const problems = (vars: { pages: RenderedPage[]; label: string; href: string; external: boolean; css?: string }) =>
   headerActionProblems(vars).join(" | ");
 
 /** The action's own tag, so a test can doctor exactly one thing about it. */
@@ -127,7 +130,7 @@ const ACTION = (label: string) => `<a class="call-button header-action" href="co
 
 test("the honest bundle carries exactly one action, and it is the page's primary action", () => {
   const { pages, css, label, href } = render();
-  expect(headerActionProblems({ pages, label, href, css })).toEqual([]);
+  expect(headerActionProblems({ pages, label, href, external: false, css })).toEqual([]);
   expect(tapTargetProblems(pages, css)).toEqual([]);
   // Positive controls, so a check that stops matching cannot pass by accident.
   expect(label).toBe("Contact Us"); // a fictional fixture (rule 8)
@@ -153,7 +156,7 @@ test("the label is the family's own on a build from a real record, never a templ
   expect(fictional.label).toBe("Contact Us");
   const real = render(REAL);
   expect(real.label).toBe("Request an appointment");
-  expect(headerActionProblems({ pages: real.pages, label: real.label, href: real.href, css: real.css })).toEqual([]);
+  expect(headerActionProblems({ pages: real.pages, label: real.label, href: real.href, external: false, css: real.css })).toEqual([]);
   expect(real.pages[0]!.html).toContain(ACTION("Request an appointment"));
   // The check's expectation comes from the same resolver the renderer used, so a label
   // the template typed in by hand cannot agree with both.
@@ -162,10 +165,13 @@ test("the label is the family's own on a build from a real record, never a templ
 
 test("a record with its own booking page hands the slot to it, without a template edit", () => {
   const booking = { ...FICTIONAL, booking_url: "https://booking.example.com/example-barber-shop" };
-  const { pages, css, label, actionLabel, actionHref } = render(booking);
+  const { pages, css, label, actionLabel, actionHref, actionExternal } = render(booking);
   expect(primaryActionHref(booking)).toBe("https://booking.example.com/example-barber-shop");
-  expect(headerActionProblems({ pages, label: actionLabel, href: actionHref, css })).toEqual([]);
-  expect(pages[0]!.html).toContain(`href="https://booking.example.com/example-barber-shop"`);
+  expect(headerActionProblems({ pages, label: actionLabel, href: actionHref, external: actionExternal, css })).toEqual([]);
+  expect(actionExternal).toBe(true);
+  expect(pages[0]!.html).toContain(
+    `<a class="call-button header-action" href="https://booking.example.com/example-barber-shop" target="_blank" rel="noopener noreferrer">`,
+  );
   // **The label moves with the destination** (lead ruling, 8 Oct 2026): a fictional
   // fixture's slot would otherwise read the neutral `Contact Us` on an anchor that leaves
   // our site for someone else's booking page — the defect class the honesty rule exists to
@@ -173,10 +179,28 @@ test("a record with its own booking page hands the slot to it, without a templat
   expect(label).toBe("Contact Us");
   expect(actionLabel).toBe("Book on Example Barber Shop's own booking page");
   expect(pages[0]!.html).toContain(`>${esc(actionLabel)}</a>`);
-  expect(headerActionProblems({ pages, label, href: actionHref, css }).join(" | ")).toContain("not \"Contact Us\"");
+  expect(headerActionProblems({ pages, label, href: actionHref, external: actionExternal, css }).join(" | ")).toContain("not \"Contact Us\"");
   // ...and the contact page there is not the slot's destination any more: a build that
   // still sent the header to contact.html fails.
-  expect(problems({ pages, label: actionLabel, href: "contact.html", css })).toContain("primaryActionHref");
+  expect(problems({ pages, label: actionLabel, href: "contact.html", external: actionExternal, css })).toContain("primaryActionHref");
+});
+
+test("a header action that leaves the site without target and rel fails the build", () => {
+  const booking = { ...FICTIONAL, booking_url: "https://booking.example.com/example-barber-shop" };
+  const { pages, css, actionLabel, actionHref, actionExternal } = render(booking);
+  const vars = { pages, label: actionLabel, href: actionHref, external: actionExternal, css };
+  expect(headerActionProblems(vars)).toEqual([]);
+  // The same two attributes the body booking anchor wears — mutated the way
+  // test/booking.test.ts mutates the body anchor, so the clause is proved to fire.
+  const bare = editAll(pages, ' target="_blank" rel="noopener noreferrer"', ' target="_blank" rel="noreferrer"');
+  expect(headerActionProblems({ ...vars, pages: bare }).join(" | ")).toContain('without target="_blank" rel="noopener noreferrer"');
+  const targetless = editAll(pages, ' target="_blank" rel="noopener noreferrer"', "");
+  expect(headerActionProblems({ ...vars, pages: targetless }).join(" | ")).toContain('without target="_blank" rel="noopener noreferrer"');
+  const wrongTarget = editAll(pages, ' target="_blank" rel="noopener noreferrer"', ' target="_self" rel="noopener noreferrer"');
+  expect(headerActionProblems({ ...vars, pages: wrongTarget }).join(" | ")).toContain('without target="_blank" rel="noopener noreferrer"');
+  // An internal action (the contact page) carries neither attribute and is not refused for it.
+  const fictional = render();
+  expect(headerActionProblems({ pages: fictional.pages, label: fictional.label, href: fictional.href, external: false, css: fictional.css })).toEqual([]);
 });
 
 test("a demonstration booking link leaves the header slot exactly as signed off", () => {
@@ -194,7 +218,7 @@ test("a demonstration booking link leaves the header slot exactly as signed off"
     expect(actionHref).toBe("contact.html");
     expect(href).toBe("contact.html");
     expect(pages[0]!.html).toContain(ACTION("Contact Us"));
-    expect(headerActionProblems({ pages, label, href, css })).toEqual([]);
+    expect(headerActionProblems({ pages, label, href, external: false, css })).toEqual([]);
     // The link itself is in the body, above the form, on the contact section only.
     const contact = pages.find((page) => page.file === "contact.html")!.html;
     expect(contact).toContain(`href="${url}"`);
@@ -236,7 +260,7 @@ test("the manifest records what the slot says, where it points, and who omits it
 test("a page that loses its header action fails the build", () => {
   const { pages, css, label, href } = render();
   const stripped = edit(pages, "services.html", ACTION("Contact Us"), "");
-  expect(problems({ pages: stripped, label, href, css })).toContain("services.html: the header carries no action");
+  expect(problems({ pages: stripped, label, href, external: false, css })).toContain("services.html: the header carries no action");
 });
 
 test("a second header action fails the build", () => {
@@ -247,7 +271,7 @@ test("a second header action fails the build", () => {
     ACTION("Contact Us"),
     `${ACTION("Contact Us")}\n          ${ACTION("Contact Us")}`,
   );
-  expect(problems({ pages: doubled, label, href, css })).toContain("carries 2 actions, not one");
+  expect(problems({ pages: doubled, label, href, external: false, css })).toContain("carries 2 actions, not one");
 });
 
 /* -------------------------------------- 2. the privacy notice and the contact section */
@@ -260,16 +284,16 @@ test("a header action on the privacy notice fails the build", () => {
     '<a class="wordmark"',
     `${ACTION("Contact Us")}\n      <a class="wordmark"`,
   );
-  expect(problems({ pages: injected, label, href, css })).toContain("privacy.html: the header carries an action");
+  expect(problems({ pages: injected, label, href, external: false, css })).toContain("privacy.html: the header carries an action");
 });
 
 test("a header action on the contact page, or on a per-service one, fails the build", () => {
   const { pages, css, label, href } = render();
   for (const file of ["contact.html", "contact-haircut.html"]) {
     const injected = edit(pages, file, '<a class="wordmark"', `${ACTION("Contact Us")}\n      <a class="wordmark"`);
-    expect(problems({ pages: injected, label, href, css })).toContain(`${file}: the header carries an action`);
+    expect(problems({ pages: injected, label, href, external: false, css })).toContain(`${file}: the header carries an action`);
     // The reason the rule exists, in the refusal rather than only in a comment.
-    expect(problems({ pages: injected, label, href, css })).toContain("already on");
+    expect(problems({ pages: injected, label, href, external: false, css })).toContain("already on");
   }
 });
 
@@ -278,7 +302,7 @@ test("a header action on the contact page, or on a per-service one, fails the bu
 test("a header action carrying another label fails the build", () => {
   const { pages, css, label, href } = render();
   const relabelled = editAll(pages, ACTION("Contact Us"), ACTION("Book Now"));
-  const reported = problems({ pages: relabelled, label, href, css });
+  const reported = problems({ pages: relabelled, label, href, external: false, css });
   expect(reported).toContain("the header action reads \"Book Now\"");
   expect(reported).toContain('not "Contact Us"');
 });
@@ -290,14 +314,14 @@ test("an aria-label or title that diverges from the visible text fails the build
     ACTION("Contact Us"),
     ACTION("Contact Us").replace('<a class="', '<a aria-label="Book an appointment" class="'),
   );
-  expect(problems({ pages: renamed, label, href, css })).toContain("aria-label reads");
+  expect(problems({ pages: renamed, label, href, external: false, css })).toContain("aria-label reads");
   // ...and one that agrees is not a defect.
   const agreeing = editAll(
     pages,
     ACTION("Contact Us"),
     ACTION("Contact Us").replace('<a class="', '<a aria-label="Contact Us" class="'),
   );
-  expect(problems({ pages: agreeing, label, href, css })).toBe("");
+  expect(problems({ pages: agreeing, label, href, external: false, css })).toBe("");
 });
 
 /* ------------------------------------------------------------ 4. the destination */
@@ -305,7 +329,7 @@ test("an aria-label or title that diverges from the visible text fails the build
 test("a header action pointed somewhere else fails the build", () => {
   const { pages, css, label, href } = render();
   const misrouted = editAll(pages, 'header-action" href="contact.html"', 'header-action" href="about.html"');
-  expect(problems({ pages: misrouted, label, href, css })).toContain("points at \"about.html\"");
+  expect(problems({ pages: misrouted, label, href, external: false, css })).toContain("points at \"about.html\"");
 });
 
 test("a destination that is not a page in the bundle fails the build", () => {
@@ -313,10 +337,10 @@ test("a destination that is not a page in the bundle fails the build", () => {
   // The expectation is doctored with the page, so only the "does the bundle hold it"
   // clause can fire — which is the clause a page list edit would break.
   const broken = editAll(pages, 'header-action" href="contact.html"', 'header-action" href="contct.html"');
-  expect(problems({ pages: broken, label, href: "contct.html", css })).toContain("not a page in this bundle");
+  expect(problems({ pages: broken, label, href: "contct.html", external: false, css })).toContain("not a page in this bundle");
   // An absolute URL is navigation, not a bundle page, and is not refused for it.
   const external = editAll(pages, 'header-action" href="contact.html"', 'header-action" href="https://example.com/book"');
-  expect(problems({ pages: external, label, href: "https://example.com/book", css })).toBe("");
+  expect(problems({ pages: external, label, href: "https://example.com/book", external: false, css })).toBe("");
 });
 
 /* --------------------------------------------------------- 5. the 44px class */
@@ -326,10 +350,10 @@ test("an action whose class is not 44px tall in the shipped stylesheet fails the
   // Appended last, so it wins the cascade exactly as a later rule does — and it cannot
   // pass by failing to match a string in the stylesheet.
   const small = `${css}\n.call-button { min-height: 2rem; }\n`;
-  expect(problems({ pages, label, href, css: small })).toContain("at most 32px tall");
+  expect(problems({ pages, label, href, external: false, css: small })).toContain("at most 32px tall");
   // A class the stylesheet never names is refused too, not silently treated as 44px.
   const unknown = editAll(pages, 'class="call-button header-action"', 'class="header-action"');
-  expect(problems({ pages: unknown, label, href, css })).toContain("given no min-height by any rule");
+  expect(problems({ pages: unknown, label, href, external: false, css })).toContain("given no min-height by any rule");
 });
 
 /* ------------------------------------------------------------- 6. the handler */
@@ -341,19 +365,19 @@ test("an inline handler on the header action fails the build", () => {
     ACTION("Contact Us"),
     ACTION("Contact Us").replace(">", ' onclick="location.href=\'contact.html\'">'),
   );
-  expect(problems({ pages: scripted, label, href, css })).toContain("carries an inline handler (onclick=)");
+  expect(problems({ pages: scripted, label, href, external: false, css })).toContain("carries an inline handler (onclick=)");
 });
 
 /* --------------------------------------------- 7. the stylesheet is never assumed */
 
 test("with no stylesheet the check still refuses the markup, and makes no height claim", () => {
   const { pages, label, href } = render();
-  expect(withoutStylesheet({ pages, label, href })).toBe("");
+  expect(withoutStylesheet({ pages, label, href, external: false })).toBe("");
   const stripped = edit(pages, "services.html", ACTION("Contact Us"), "");
-  expect(withoutStylesheet({ pages: stripped, label, href })).toContain("carries no action");
+  expect(withoutStylesheet({ pages: stripped, label, href, external: false })).toContain("carries no action");
   // The height clause cannot fire without a stylesheet — stated, not hidden.
   const small = pages.map((page) => ({ ...page, html: page.html.replace('class="call-button header-action"', 'class="header-action"') }));
-  expect(withoutStylesheet({ pages: small, label, href })).toBe("");
+  expect(withoutStylesheet({ pages: small, label, href, external: false })).toBe("");
 });
 
 /* ------------------------------------------------- 8. the check is wired in */
