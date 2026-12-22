@@ -57,12 +57,6 @@ export interface FormProvider {
    * missing full stop reached a published page.
    */
   retention_facts: (vars: { service: string; party: string }) => string[];
-  /**
-   * The one deletion promise this provider makes impossible, stated honestly — a
-   * spam-held submission it will not release early. "" when the provider holds nothing
-   * back, because the notice must not invent a limit that does not exist.
-   */
-  deletion_exception: (vars: { service: string }) => string;
   needs_account: string;
   /**
    * Whose account holds the form, **as the phase the bundle is in makes it true**.
@@ -93,6 +87,14 @@ export interface FormProvider {
    * the phase.
    */
   visitor_storage: (vars: { party: string }) => string;
+  /**
+   * The same sentence on the privacy notice's own page. `visitor_storage` points the
+   * reader at "the privacy notice" — true on a contact page, where the notice is another
+   * page, and a page pointing at itself on the notice itself. A provider whose sentence
+   * carries that reference supplies the variant here; one that does not needs none, and
+   * `composePrivacy` falls back to `visitor_storage`.
+   */
+  visitor_storage_on_notice?: (vars: { party: string }) => string;
   /** Provider documentation, for the hand-over pack. */
   url: string;
 }
@@ -121,7 +123,6 @@ export const PROVIDERS: Record<string, FormProvider> = {
     // claims nothing beyond the form's own fields.
     collection_extra: [],
     retention_facts: () => ["The relay states it forwards the message and keeps no copy, so there is nothing of yours left there to delete."],
-    deletion_exception: () => "",
     visitor_storage: ({ party }) => `The form passes your message to ${party} by email; the relay does not keep a copy.`,
     url: "https://web3forms.com/",
   },
@@ -161,10 +162,13 @@ export const PROVIDERS: Record<string, FormProvider> = {
       `A message its spam filter rejects is not delivered: it is held under Spam, stays there for up to 30 days, and can be marked as not spam to move it to the inbox. A deleted message stays recoverable in ${service}'s records for a further 30 days.`,
       `${service} also keeps the IP address and approximate location it recorded for 12 months, whether or not your message is still there.`,
     ],
-    deletion_exception: ({ service }) =>
-      `If ${service}'s spam filter has rejected a message, it is not delivered: it waits under Spam for up to 30 days, where the account holder can mark it as not spam.`,
     visitor_storage: ({ party }) =>
       `Formspark emails it to ${party} and also keeps a copy in ${party}'s own Formspark account; the privacy notice says how long it is kept and when it is deleted.`,
+    // On the notice's own page "the privacy notice" is the page the reader is on, and the
+    // "How long it is kept" section sits below this paragraph — so the sentence points
+    // at that section rather than at itself.
+    visitor_storage_on_notice: ({ party }) =>
+      `Formspark emails it to ${party} and also keeps a copy in ${party}'s own Formspark account. The "How long it is kept" section below says how long, and when it is deleted.`,
     url: "https://documentation.formspark.io/",
   },
   staticforms: {
@@ -186,7 +190,6 @@ export const PROVIDERS: Record<string, FormProvider> = {
     service_descriptor: "a third-party form service",
     collection_extra: [],
     retention_facts: () => ["The relay states it emails the message on and keeps no copy, so there is nothing of yours left there to delete."],
-    deletion_exception: () => "",
     visitor_storage: ({ party }) => `The form passes your message to ${party} by email; the relay does not keep a copy.`,
     url: "https://www.staticforms.xyz/",
   },
@@ -205,7 +208,6 @@ export const PROVIDERS: Record<string, FormProvider> = {
     service_descriptor: "a third-party form service",
     collection_extra: [],
     retention_facts: () => ["The relay has no dashboard, so no copy of your message is left there after delivery."],
-    deletion_exception: () => "",
     visitor_storage: ({ party }) => `The form emails your message to ${party}; there is no dashboard holding a copy.`,
     url: "https://formsubmit.co/",
   },
@@ -228,7 +230,6 @@ export const PROVIDERS: Record<string, FormProvider> = {
     service_descriptor: "not a commercial form service",
     collection_extra: [],
     retention_facts: () => ["The endpoint this site was built with keeps no copy of the message body."],
-    deletion_exception: () => "",
     visitor_storage: ({ party }) =>
       `The form posts your message to the endpoint this site was built with, a self-hosted relay run by ${party} — no commercial form service is involved.`,
     url: "",

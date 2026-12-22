@@ -502,7 +502,7 @@ export const PRIVACY_IDENTITY = {
  *
  * The date and the wording are sealed together by `PRIVACY_NOTICE_SEAL` below.
  */
-export const PRIVACY_LAST_UPDATED = "21 December 2026";
+export const PRIVACY_LAST_UPDATED = "22 December 2026";
 
 /**
  * The notice's text, as a reader meets it: title, lead, then every heading and
@@ -533,7 +533,7 @@ export function privacyNoticeDigest(notices: PrivacyNotice[]): string {
  * rather than over the build's own record because the notice carries the business's own
  * name — only a fixed composition is comparable.
  */
-export const PRIVACY_NOTICE_SEAL = "40560d5ad4e66969";
+export const PRIVACY_NOTICE_SEAL = "edb7c4b01847f427";
 
 /* ------------------------------------------------------------------ booking copy */
 
@@ -789,6 +789,14 @@ export interface DemoCopy {
     provenance: string;
     takedown: string;
   provenanceHtml: string;
+  /**
+   * The provenance line the privacy notice prints. The notice prints only the business's
+   * name and city, so a fictional attribution there names only those — the full line
+   * ("the name, address, phone number, hours and services on this page") stays on every
+   * page that prints them. Equal to `provenance` for every other source.
+   */
+  privacyProvenance: string;
+  privacyProvenanceHtml: string;
   };
   /** Labels and buttons: shell furniture a visitor reads but that is not a claim. */
   ui: UiCopy;
@@ -903,6 +911,17 @@ export function familyFields(record: BusinessRecord): FamilyFields {
     labels: UI,
   });
 }
+
+/**
+ * The privacy page's own lead in the demonstration phase.
+ *
+ * The page it heads carries no form and no link to one — the form is on `contact.html`
+ * and on each `contact-<service>.html` — so the lead may not say a message is "sent from
+ * this page". It names the contact form on the site instead, which is where the form
+ * really is. The meta and og descriptions are built from this same sentence
+ * (`pageDescription`), so they are corrected with it.
+ */
+const PRIVACY_LEAD_DEMO = "How we handle a message sent through the contact form on this site.";
 
 export function composeCopy(
   record: BusinessRecord,
@@ -1042,8 +1061,13 @@ export function composeCopy(
     : "";
   const servicesEmpty = `Nothing is recorded for this business yet. This is where ${record.name}'s own list would go.`;
 
-  const hoursIntro =
-    "Hours as recorded for this business. They can change without notice, so it is worth checking with the business before relying on them.";
+  // A fictional example business does not exist, so "checking with the business" sends the
+  // reader to a business that cannot answer — and the only number the page prints is the
+  // 555 example it forbids using to contact anyone. Its invented hours get a caveat that
+  // is true of invented hours; every other source keeps the recorded-hours wording.
+  const hoursIntro = fictional
+    ? "The hours on this page are invented for a fictional example business. They are part of the example, not a real schedule."
+    : "Hours as recorded for this business. They can change without notice, so it is worth checking with the business before relying on them.";
   const hoursEmpty = "No opening hours are recorded for this business.";
   const locationHeading = `Where ${record.name} is`;
   const locationEmpty = "No street address is recorded for this business.";
@@ -1236,7 +1260,7 @@ export function composeCopy(
         title: businessPhase ? `Privacy — ${record.name}` : "Privacy — a Site Sourced design proposal",
         lead: businessPhase
           ? `How ${record.name} handles a message sent from this website.`
-          : `How we handle a message sent from this page.`,
+          : PRIVACY_LEAD_DEMO,
       },
     },
     contactCtaHeading: businessPhase ? `Contact ${record.name}` : "Contact",
@@ -1245,7 +1269,10 @@ export function composeCopy(
     booking,
     conversion,
     fallback: {
-      heading: "Email and phone",
+      // The heading names only what the block prints, or that neither is recorded: a record
+      // with no email address is not headed "Email and phone" over a paragraph that denies
+      // one. Derived from the same `carriedDetails` the paragraphs are.
+      heading: hasEmail && hasPhone ? "Email and phone" : hasPhone ? "Phone" : hasEmail ? "Email" : "Contact details",
       emailIntro: "Email:",
       // The phone label is the wording WORKFLOW.md rule 9 needs: a fictional fixture's
       // invented number is an example and is never described as published, while a real
@@ -1261,6 +1288,8 @@ export function composeCopy(
          that never touched OSM. */
       provenance: provenance.attribution,
       provenanceHtml: provenance.attributionHtml,
+      privacyProvenance: provenance.privacyAttribution,
+      privacyProvenanceHtml: provenance.privacyAttributionHtml,
       takedown: businessPhase
         ? `Have something to correct? Contact ${record.name}.`
         : "This page is an unsolicited proposal, not the business's own site. Ask and we will take it down.",
@@ -1363,6 +1392,9 @@ export function composePrivacy(
   const operatorPlace = [operatorName, postal, PRIVACY_IDENTITY.region.trim()].filter(Boolean).join(", ");
   /** The party whose account holds the message: the client, or us while this is a demo. */
   const party = businessPhase ? businessName : DEMO_OPERATOR;
+  // The storage sentence on the notice's own page: a provider whose wording points at
+  // "the privacy notice" would point the reader at the page they are already on.
+  const visitorStorageHere = provider.visitor_storage_on_notice ?? provider.visitor_storage;
 
   const contactEmail = businessPhase ? publishedEmail : PRIVACY_IDENTITY.privacyEmail;
   const route = routeFor(contactEmail);
@@ -1408,18 +1440,14 @@ export function composePrivacy(
     paragraphs: [providerFactsText, practiceLine || clientLine].filter((p) => p.length > 0),
   };
 
-  // The one deletion promise the provider makes impossible, when it makes one: it is
-  // provider-derived, so a provider that holds nothing back prints nothing.
-  const deletionException = provider.deletion_exception({ service: label });
+  // The spam-held message is stated once, in the retention section (`retention_facts`),
+  // and is not repeated here: "Your choices" says what the visitor can ask for, and the
+  // repeat that used to sit here named an "account holder" nobody had identified.
   const reply = practice ? replyLine(practice) : "";
   const choices: PrivacySection = {
     heading: "Your choices",
     paragraphs: [
-      [
-        `${route.lead} to ask what is held about you, to correct it, or to have it deleted.`,
-        businessPhase ? "" : reply,
-        deletionException,
-      ]
+      [`${route.lead} to ask what is held about you, to correct it, or to have it deleted.`, businessPhase ? "" : reply]
         .filter(Boolean)
         .join(" "),
     ],
@@ -1475,7 +1503,7 @@ export function composePrivacy(
         {
           heading: "Where it goes",
           paragraphs: [
-            `The form is handled by ${label}, ${provider.service_descriptor}. ${provider.visitor_storage({ party: businessName })}`,
+            `The form is handled by ${label}, ${provider.service_descriptor}. ${visitorStorageHere({ party: businessName })}`,
             `${label} operates internationally, so the message may be handled under the laws of the places where its servers sit.`,
             /* A booking is not a message, and it never reaches us (`booking.ts`). */
             booking.privacy,
@@ -1491,7 +1519,7 @@ export function composePrivacy(
   return {
     mode: delivery.mode,
     title: "Privacy — a Site Sourced design proposal",
-    lead: "How we handle a message sent from this page.",
+    lead: PRIVACY_LEAD_DEMO,
     contactEmail,
     openItems: privacyOpenItems(),
     lastUpdated: PRIVACY_LAST_UPDATED,
@@ -1504,7 +1532,7 @@ export function composePrivacy(
       {
         heading: "What this page is",
         paragraphs: [
-          `An unsolicited design proposal from ${DEMO_OPERATOR}, made for a local business that has not asked for it. It is not ${businessName}'s website, and we do not run a website for them. ${businessName} has not seen this page and does not receive anything you send from it.`,
+          `An unsolicited design proposal from ${DEMO_OPERATOR}, made for a local business that has not asked for it. It is not ${businessName}'s website, and we do not run a website for them. ${businessName} has not seen this page and does not receive anything you send through this site's contact form.`,
         ],
       },
       collect,
@@ -1512,7 +1540,7 @@ export function composePrivacy(
       {
         heading: "Where it goes",
         paragraphs: [
-          `The form is handled by ${label}, ${provider.service_descriptor}. ${provider.visitor_storage({ party: DEMO_OPERATOR })}`,
+          `The form is handled by ${label}, ${provider.service_descriptor}. ${visitorStorageHere({ party: DEMO_OPERATOR })}`,
           `${label} operates internationally, so the message may be handled under the laws of the places where its servers sit. Our responsibility for it continues while ${label} holds it.`,
           /* A booking is not a message, and it never reaches us (`booking.ts`). */
           booking.privacy,

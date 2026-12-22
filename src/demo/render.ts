@@ -810,7 +810,7 @@ ${copy.contactCaveat && spec?.printsDetails ? `        <!-- Compliance: the cave
         <!-- Compliance: the provenance line, derived from the record's source. It may not
              credit a source the record does not name. Do not remove. -->
         <p class="footer-small">
-          ${copy.footer.provenanceHtml}
+          ${id === "privacy" ? copy.footer.privacyProvenanceHtml : copy.footer.provenanceHtml}
         </p>
         <p class="footer-small">
           ${esc(copy.footer.takedown)}

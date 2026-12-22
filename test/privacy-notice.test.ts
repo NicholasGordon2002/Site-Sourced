@@ -239,15 +239,20 @@ test("an offer to delete a message the spam filter is holding fails the build", 
 test("the honest version of the same sentence is what the composed notice prints", () => {
   const { privacy } = composed(BASE);
   const choices = sectionText(privacy, "Your choices");
-  expect(choices).toContain(
-    "it waits under Spam for up to 30 days, where the account holder can mark it as not spam",
-  );
-  // The provider's own facts are stated in its own words, not as our promise.
   const retention = sectionText(privacy, RETENTION_HEADING);
+  // The provider's own facts are stated in its own words, not as our promise — and the
+  // spam-held message is stated once, in the retention section, not repeated in "Your
+  // choices" (copy pass 2, item 4).
   expect(retention).toContain("Formspark's own privacy policy says it keeps submissions for 12 months");
   expect(retention).toContain(
     "its spam filter rejects is not delivered: it is held under Spam, stays there for up to 30 days, and can be marked as not spam",
   );
+  expect(choices).not.toContain("waits under Spam");
+  // "the account holder" is never named on the page, so the notice never says it.
+  const text = privacyNoticeText(privacy);
+  expect(text).not.toContain("the account holder");
+  // The spam-held message is stated once, in "How long it is kept".
+  expect(text.split("under Spam").length - 1).toBe(1);
 });
 
 test("the notice never repeats the two retention claims Formspark's own pages do not make", () => {

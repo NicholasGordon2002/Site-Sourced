@@ -130,6 +130,15 @@ export interface Provenance {
    * field reaches it (the provenance tail no longer names the business).
    */
   attributionHtml: string;
+  /**
+   * The same sentence for the privacy notice's own footer. The notice prints only the
+   * business's name and city — never its address, phone, hours or services — so a
+   * fictional attribution there names only what that page prints; the full line stays on
+   * every page that does print those details. Equal to `attribution` for every other
+   * source, whose sentence names no individual detail.
+   */
+  privacyAttribution: string;
+  privacyAttributionHtml: string;
   /** What qualifies the printed contact details. `""` only on a delivered site. */
   caveat: string;
   /** The About paragraph's sentence about where the details came from. */
@@ -234,6 +243,8 @@ export function resolveProvenance(record: BusinessRecord, phase: ProvenancePhase
             kind,
             attribution: delivered(kind),
             attributionHtml: `Map data © OpenStreetMap contributors, available under the ${ODBL_LINK}. ${TAIL}`,
+            privacyAttribution: delivered(kind),
+            privacyAttributionHtml: `Map data © OpenStreetMap contributors, available under the ${ODBL_LINK}. ${TAIL}`,
             caveat: "",
             aboutLine: BUSINESS_SOURCING[kind].aboutLine,
             published: true,
@@ -243,6 +254,8 @@ export function resolveProvenance(record: BusinessRecord, phase: ProvenancePhase
             kind,
             attribution: `Business details come from public mapping data (© OpenStreetMap contributors, ODbL 1.0). ${TAIL}`,
             attributionHtml: `Business details come from public mapping data (© OpenStreetMap contributors, ${ODBL_LINK}). ${TAIL}`,
+            privacyAttribution: `Business details come from public mapping data (© OpenStreetMap contributors, ODbL 1.0). ${TAIL}`,
+            privacyAttributionHtml: `Business details come from public mapping data (© OpenStreetMap contributors, ${ODBL_LINK}). ${TAIL}`,
             caveat: listingsCaveat(name, details),
             aboutLine: `Every detail here — hours, address, contact details — came from public listings. Nothing on this page was copied from another website, and anything wrong or missing can be corrected in minutes.`,
             published: true,
@@ -254,6 +267,8 @@ export function resolveProvenance(record: BusinessRecord, phase: ProvenancePhase
             kind,
             attribution: delivered(kind),
             attributionHtml: delivered(kind),
+            privacyAttribution: delivered(kind),
+            privacyAttributionHtml: delivered(kind),
             caveat: "",
             aboutLine: BUSINESS_SOURCING[kind].aboutLine,
             published: true,
@@ -263,6 +278,8 @@ export function resolveProvenance(record: BusinessRecord, phase: ProvenancePhase
             kind,
             attribution: `Business details come from public listings about this business. ${TAIL}`,
             attributionHtml: `Business details come from public listings about this business. ${TAIL}`,
+            privacyAttribution: `Business details come from public listings about this business. ${TAIL}`,
+            privacyAttributionHtml: `Business details come from public listings about this business. ${TAIL}`,
             caveat: listingsCaveat(name, details),
             aboutLine: `Every detail here — hours, address, contact details — came from public listings. Nothing on this page was copied from another website, and anything wrong or missing can be corrected in minutes.`,
             published: true,
@@ -281,6 +298,8 @@ export function resolveProvenance(record: BusinessRecord, phase: ProvenancePhase
         kind,
         attribution: delivered(kind),
         attributionHtml: delivered(kind),
+        privacyAttribution: delivered(kind),
+        privacyAttributionHtml: delivered(kind),
         caveat: "",
         aboutLine: BUSINESS_SOURCING[kind].aboutLine,
         published: false,
@@ -293,6 +312,10 @@ export function resolveProvenance(record: BusinessRecord, phase: ProvenancePhase
         kind,
         attribution: `Fictional example business: the name, address, phone number, hours and services on this page were invented by Site Sourced to show the layout, and nothing here was taken from a real business, a public listing or a website. Copy, layout and imagery: Site Sourced.${NOINDEX_SHORT}`,
         attributionHtml: `Fictional example business: the name, address, phone number, hours and services on this page were invented by Site Sourced to show the layout, and nothing here was taken from a real business, a public listing or a website. Copy, layout and imagery: Site Sourced.${NOINDEX_SHORT}`,
+        // The privacy notice prints the business's name and city and none of its address,
+        // phone, hours or services, so its attribution names only what that page prints.
+        privacyAttribution: `Fictional example business: the name and city on this page were invented by Site Sourced to show the layout, and nothing here was taken from a real business, a public listing or a website. Copy, layout and imagery: Site Sourced.${NOINDEX_SHORT}`,
+        privacyAttributionHtml: `Fictional example business: the name and city on this page were invented by Site Sourced to show the layout, and nothing here was taken from a real business, a public listing or a website. Copy, layout and imagery: Site Sourced.${NOINDEX_SHORT}`,
         caveat: fictionalCaveat(name),
         aboutLine: `Every detail here — hours, address, contact details — is invented for this fictional example business. Nothing on this page was copied from another website, and anything wrong or missing can be corrected in minutes.`,
         published: false,
@@ -303,6 +326,8 @@ export function resolveProvenance(record: BusinessRecord, phase: ProvenancePhase
         kind: null,
         attribution: "",
         attributionHtml: "",
+        privacyAttribution: "",
+        privacyAttributionHtml: "",
         caveat: "",
         aboutLine: "",
         published: false,
@@ -464,10 +489,14 @@ export function provenanceProblems(vars: {
   for (const page of pages) {
     const on = `on ${page.file}`;
     const text = pageText(page.html);
-    if (provenance.attribution && !text.includes(provenance.attribution)) {
+    // The privacy notice prints none of the business's details, so its attribution names
+    // only what that page prints (`privacyAttribution`); every other page carries the full
+    // line. Both are derived from the same source_kind.
+    const expectedAttribution = page.file === "privacy.html" ? provenance.privacyAttribution : provenance.attribution;
+    if (expectedAttribution && !text.includes(expectedAttribution)) {
       problems.push(
         `${on}: the footer's provenance line for this record is not present. Every page states where the details came from, and it is derived from source_kind — ` +
-          `expected: "${provenance.attribution}"`,
+          `expected: "${expectedAttribution}"`,
       );
     }
     if (provenance.kind !== "openstreetmap") {
