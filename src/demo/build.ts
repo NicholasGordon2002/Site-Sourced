@@ -3905,9 +3905,9 @@ async function referencedFilesExist(dir: string, html: string, css: string): Pro
  * The file half is not new: without it a file from an earlier run survives in the folder,
  * which is how a re-encoded hero could leave its 2.6 MB predecessor sitting in the
  * published demo path, reachable at a guessable URL, long after the page stopped referring
- * to it. The directory half came out of the 6 Oct gate audit: `buildBundle` `mkdir`s `img/`
- * before it writes anything, and nothing in it is the current build's output, so every
- * fixture bundle shipped an **empty `img/`**. The old prune skipped non-files, so it stayed.
+ * to it. The directory half came out of the 6 Oct gate audit: `buildBundle` used to `mkdir`
+ * `img/` before it wrote anything, so every fixture bundle shipped an **empty `img/`**; that
+ * `mkdir` is gone, and the directory half now only removes a folder an earlier run left empty.
  *
  * A directory is only removed when it is empty after the file prune — so a folder holding
  * anything the bundle ships is untouched, and the bundle root is never a candidate.
@@ -4098,7 +4098,10 @@ export async function buildBundle(record: BusinessRecord, opts: BuildOptions): P
   // that existed before this run (a previous, valid bundle) is left alone, but
   // one this run created is removed rather than left looking publishable.
   const existedBefore = await stat(dir).then(() => true).catch(() => false);
-  await mkdir(join(dir, "img"), { recursive: true });
+  // The bundle root only: `img/` is created by `write` when an image actually lands in
+  // it, so a build that writes none (every build whose pictures sit under `images/`)
+  // leaves no empty folder behind for the prune to remove and warn about.
+  await mkdir(dir, { recursive: true });
   const fail = async (message: string): Promise<never> => {
     if (!existedBefore) {
       await rm(dir, { recursive: true, force: true });
@@ -4492,9 +4495,9 @@ export async function buildBundle(record: BusinessRecord, opts: BuildOptions): P
   // file from an earlier build survives in the folder — which is how a re-encoded hero
   // could leave its 2.6 MB predecessor sitting in the published demo path, still
   // reachable at a guessable URL, long after the page stopped referring to it. Directories
-  // go the same way when they end up empty: the gate audit of 6 Oct found an empty `img/`
-  // on every fixture bundle, left by the build's own `mkdir` for images that are written
-  // elsewhere today.
+  // go the same way when they end up empty: a folder an earlier run left behind (the gate
+  // audit of 6 Oct found an empty `img/` on every fixture bundle) is removed rather than
+  // shipped, while a directory this build never creates is never reported.
   // The record is a phase item, like the proposal banner: a demonstration ships one and a
   // delivered site must not (`internalRecordProblems`), so the prune keeps `manifest.json`
   // only while this build is allowed to write it. A folder about to be handed to a client
