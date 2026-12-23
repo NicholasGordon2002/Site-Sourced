@@ -139,6 +139,24 @@ export function addressLine(record: BusinessRecord): string {
 }
 
 /**
+ * The address as a page **prints** it: `addressLine` with the space inside the postcode
+ * held by a non-breaking space, so a narrow screen cannot split "L8G 1A1" across two
+ * lines ("…ON L8G" / "1A1", found at 360px on Northshore, 22 Dec 2026).
+ *
+ * `addressLine` itself is left alone: the maps links encode it, and a non-breaking space
+ * inside a query string would be the wrong character there. Only the printed text changes.
+ */
+export function printedAddressLine(record: BusinessRecord): string {
+  const line = addressLine(record);
+  const postcode = (record.address?.postcode ?? "").trim();
+  if (!postcode) return line;
+  const at = line.lastIndexOf(postcode);
+  if (at === -1) return line;
+  const held = postcode.replace(/\s+/g, "\u00a0");
+  return line.slice(0, at) + held + line.slice(at + postcode.length);
+}
+
+/**
  * Which of the business's details a printed-details page really prints for this record,
  * in the order the owner's caveat names them.
  *

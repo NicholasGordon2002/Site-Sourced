@@ -41,7 +41,7 @@
 import type { BusinessRecord, ImageRole, ManifestImage } from "./types.ts";
 import type { DemoCopy, PrivacyNotice } from "./copy.ts";
 import type { CategoryProfile } from "./copy.ts";
-import { addressLine } from "./addresses.ts";
+import { addressLine, printedAddressLine } from "./addresses.ts";
 import { isWebpVariant } from "./images.ts";
 import { familyFields, normaliseHours, normaliseServices, slugify } from "./copy.ts";
 import { BOOKING_ANCHOR_CLASS, BOOKING_ARROW, type BookingMode } from "./booking.ts";
@@ -784,7 +784,7 @@ function footerBlock(ctx: RenderContext, id: PageId | null): string {
   // prints no details needs no caveat about them. So its footer is the privacy notice's
   // shape — name, disclaimer, privacy link, provenance, takedown — and nothing else.
   const spec = id === null ? null : PAGE_SPECS[id];
-  const addr = addressLine(record);
+  const addr = printedAddressLine(record);
   const tel = record.phone ? telHref(record.phone) : "";
   // The privacy page deliberately prints none of the business's details: a privacy
   // notice is not the place to repeat an unconfirmed phone number, and the plan's
@@ -931,7 +931,7 @@ ${illustration ? `          <!-- Compliance: an AI-generated placeholder is labe
 
 function hoursAddressSection(ctx: RenderContext, id: PageId | null): string {
   const { record, copy } = ctx;
-  const addr = addressLine(record);
+  const addr = printedAddressLine(record);
   const hasStreet = Boolean(record.address?.street?.trim());
   // The schematic map rides the **contact page's** location column and nowhere else: it is
   // a stand-in drawn beside the address a visitor would look up, not a decoration to repeat
