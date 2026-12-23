@@ -44,7 +44,7 @@
  */
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -259,6 +259,22 @@ test("a delivered build clears a record an earlier demonstration run left in the
     expect(second.files.includes("manifest.json")).toBe(false);
     expect(second.warnings.join(" | ")).toContain("removed manifest.json, the build's own record, left in this folder by an earlier run");
     expect(internalRecordProblems({ mode: "business", carried: await readBundleTexts(second.dir) })).toEqual([]);
+  });
+});
+
+/* ------------------------------------------- and it warns only about a folder that was there */
+
+test("a clean delivered build carries no removed-img warning and leaves no img/ behind", async () => {
+  await temp(async (tmp) => {
+    const clean = await build(DELIVERED, tmp);
+    expect(existsSync(join(clean.dir, "img"))).toBe(false);
+    expect(clean.warnings.join(" | ")).not.toContain("removed img");
+    // An empty `img/` an earlier run left behind is still removed and named — so the
+    // assertion above is not vacuous: the warning is reachable, just never self-inflicted.
+    await mkdir(join(clean.dir, "img"));
+    const second = await build(DELIVERED, tmp);
+    expect(second.warnings.join(" | ")).toContain("removed img, an empty directory inside this bundle");
+    expect(existsSync(join(second.dir, "img"))).toBe(false);
   });
 });
 
