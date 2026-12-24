@@ -369,8 +369,9 @@ const COMPACT_OFFERING_SLUG = "northshore-garden-works";
  * never inside one (found at 320px on Maple Avenue, 24 Dec 2026: "Kids'" / "cut").
  *
  * The lead is plain text rendered through `esc`, so the hold has to live in the string;
- * `.hero-lead` carries `overflow-wrap: break-word` as the safety net for a name wider
- * than a whole line at 320px, which breaks rather than overflows.
+ * `.hero-lead` carries `overflow-wrap: anywhere` as the safety net for a name wider
+ * than a whole line at 320px: it breaks rather than overflows, and — unlike `break-word` —
+ * it does not raise the hero grid column's min-content width above the phone screen.
  */
 export function heldServiceName(name: string): string {
   return name.replace(/\s+/g, "\u00a0");

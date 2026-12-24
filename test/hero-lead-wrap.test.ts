@@ -146,9 +146,9 @@ test("heroLeadOf reads the lead out of the home page, entities decoded", () => {
 /* ------------------------------- (c) an over-long name breaks rather than overflows */
 test("both stylesheets let .hero-lead break a name wider than the line", () => {
   const maple = renderCss(profileFor(FIXTURES[0]!), "maple-avenue-barber-shop");
-  expect(maple).toMatch(/\.hero-lead\s*\{[^}]*overflow-wrap:\s*break-word/);
+  expect(maple).toMatch(/\.hero-lead\s*\{[^}]*overflow-wrap:\s*anywhere/);
   const northshore = northshoreCss();
-  expect(northshore).toMatch(/\.hero-lead\s*\{[^}]*overflow-wrap:\s*break-word/);
+  expect(northshore).toMatch(/\.hero-lead\s*\{[^}]*overflow-wrap:\s*anywhere/);
   // The theme is the one Northshore ships; the maple rule is the base stylesheet.
   expect(northshoreThemeDecision({ slug: "northshore-garden-works", phase: "demo" }).enabled).toBe(true);
 });
@@ -161,5 +161,5 @@ test("the delivered stress record's 44-character name is held as one run, with t
   expect(lead).toContain(longest.replace(/\s+/g, NBSP));
   expect(lead).not.toContain(longest);
   const css = renderCss(profileFor(stress), stress.slug!, { phase: "business" });
-  expect(css).toMatch(/\.hero-lead\s*\{[^}]*overflow-wrap:\s*break-word/);
+  expect(css).toMatch(/\.hero-lead\s*\{[^}]*overflow-wrap:\s*anywhere/);
 });
