@@ -475,7 +475,7 @@ p { line-height: 1.62; }
    demonstration — carries the heavier outline and the larger box, the phone number the
    lighter one. Nothing is reordered, so the tab order still matches the eye's order. */
 .hero h1 { font-size: var(--fs-display); max-width: 15ch; }
-.hero-lead { max-width: 27rem; }
+.hero-lead { max-width: 27rem; overflow-wrap: anywhere; }
 .hero-inner { padding-bottom: var(--s-7); }
 .hero-actions { flex-direction: column; align-items: stretch; gap: var(--s-2); }
 .hero-actions .button { width: 100%; }

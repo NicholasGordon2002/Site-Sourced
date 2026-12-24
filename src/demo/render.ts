@@ -2052,7 +2052,7 @@ a:hover { text-decoration-thickness: 2px; }
 .hero .eyebrow { color: rgba(255, 255, 255, .9); }
 .hero .eyebrow::before { background: #fff; }
 .hero h1 { color: #fff; margin-bottom: var(--s-4); max-width: 20ch; letter-spacing: -0.035em; }
-.hero-lead { margin: 0; max-width: 30rem; font-size: var(--fs-lead); line-height: 1.5; color: rgba(255, 255, 255, .94); }
+.hero-lead { margin: 0; max-width: 30rem; font-size: var(--fs-lead); line-height: 1.5; color: rgba(255, 255, 255, .94); overflow-wrap: anywhere; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: var(--s-3); margin: var(--s-5) 0 0; max-width: none; }
 .hero :focus-visible { outline-color: #fff; }
 
