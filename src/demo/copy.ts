@@ -363,6 +363,19 @@ function capitalise(text: string): string {
  */
 const COMPACT_OFFERING_SLUG = "northshore-garden-works";
 
+/**
+ * A service name held on one line: the plain spaces inside the name are replaced by
+ * non-breaking spaces, so a narrow screen wraps the hero lead between service names and
+ * never inside one (found at 320px on Maple Avenue, 24 Dec 2026: "Kids'" / "cut").
+ *
+ * The lead is plain text rendered through `esc`, so the hold has to live in the string;
+ * `.hero-lead` carries `overflow-wrap: break-word` as the safety net for a name wider
+ * than a whole line at 320px, which breaks rather than overflows.
+ */
+export function heldServiceName(name: string): string {
+  return name.replace(/\s+/g, "\u00a0");
+}
+
 /** `"Five services recorded, from X to Y."` — one line, from the record's own list. */
 function compactOfferingLine(serviceNames: readonly string[], offeringPlural: string): string {
   if (serviceNames.length < 3) return "";
@@ -1024,11 +1037,14 @@ export function composeCopy(
     : provenance.published
       ? `as published for this ${cat}`
       : `invented for this example ${cat}`;
+  // Each service name is held on one line, so the lead wraps between names and never
+  // inside one; the compact line's two names are held the same way.
+  const heroNames = serviceNames.map(heldServiceName);
   const heroLead = record.slug === COMPACT_OFFERING_SLUG
-    ? compactOfferingLine(serviceNames, profile.offeringPlural) ||
+    ? compactOfferingLine(heroNames, profile.offeringPlural) ||
       (carried.length === 0 ? "" : `${capitalise(sentenceList(carried))} ${heroStanding}.`)
-    : serviceNames.length > 0
-      ? serviceNames.join(" · ")
+    : heroNames.length > 0
+      ? heroNames.join(" · ")
       : carried.length === 0
         ? ""
         : `${capitalise(sentenceList(carried))} ${heroStanding}.`;
