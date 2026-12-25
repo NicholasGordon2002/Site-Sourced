@@ -478,6 +478,37 @@ test("a card's destination has the card's service chosen, and no JavaScript take
   expect(page(rendered, "contact.html")).toContain('<option value="Not sure" selected>');
 });
 
+test("the plain contact page's service select marks one honest default, and zero is refused", () => {
+  // Family B's plain contact page must not open showing the first recorded service as
+  // chosen — that would put a service in front of a visitor who has not named a job.
+  const gardener = render(GARDENER);
+  const contact = page(gardener, "contact.html");
+  expect(contact).toContain('<option value="Something else" selected>');
+  const select = /<select[^>]*\bname="service"[\s\S]*?<\/select>/.exec(contact)?.[0] ?? "";
+  expect([...select.matchAll(/<option value="([^"]*)"\s+selected>/g)].map((m) => m[1])).toEqual(["Something else"]);
+  expect(checks(gardener)).toEqual([]);
+
+  // A Family B contact.html with nothing marked selected is refused by name: the browser
+  // would show "Spring cleanup" as though the visitor had chosen it.
+  const zero = doctored(gardener, "contact.html", '<option value="Something else" selected>', '<option value="Something else">');
+  expect(checks(gardener, zero).join(" | ")).toContain(
+    "contact.html: its service select carries 0 options marked selected",
+  );
+
+  // ...and a plain contact page that opens with a recorded service chosen is refused too.
+  const wrong = doctoredMany(gardener, "contact.html", [
+    ['<option value="Something else" selected>', '<option value="Something else">'],
+    ['<option value="Spring cleanup">', '<option value="Spring cleanup" selected>'],
+  ]);
+  expect(checks(gardener, wrong).join(" | ")).toContain(
+    'contact.html: its service select has "Spring cleanup" chosen while the plain contact page\'s honest default for the inquiry family is "Something else"',
+  );
+
+  // Family A's plain contact page still marks its own honest default.
+  const barber = render(BARBER);
+  expect(checks(barber)).toEqual([]);
+});
+
 /* --------------------------------------------------------------- 4. the inquiry steps */
 
 test("Family B's steps are derived from the delivery mode: nobody at the business reads a demo", () => {

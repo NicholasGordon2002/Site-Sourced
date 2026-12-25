@@ -465,6 +465,11 @@ export function formFieldSets(vars: {
         },
         `type of job (select; the record's ${services.length} recorded service${services.length === 1 ? "" : "s"} plus "${labels.optionSomethingElse}")`,
         [...services, labels.optionSomethingElse],
+        // The same honest default Family A's select carries: "Something else" is the
+        // answer that claims nothing about the job. Without it the browser shows the
+        // first recorded service as though the visitor had chosen it. A per-service
+        // contact page still preselects its own service (`render.ts` fieldHtml).
+        labels.optionSomethingElse,
       ),
     });
   } else {
