@@ -3341,6 +3341,46 @@ export function previewMetaProblems(pages: RenderedPage[]): string[] {
 }
 
 /**
+ * The service select's default, read off the rendered contact pages.
+ *
+ * A `select` with no `<option … selected>` shows its **first option** as though the visitor
+ * had chosen it — on a Family B form that would put a real recorded service in front of
+ * someone who has not said what they need. Family A's plain contact page marks "Not sure";
+ * Family B's marks "Something else" (`fields.ts`). A per-service contact page marks the
+ * service the visitor tapped, which `serviceCardProblems` checks against the card heading.
+ *
+ * The expected default is stated here from the family, not read back from the field set the
+ * page was rendered from, so a field set that stops marking one fails the build by name.
+ */
+export function serviceSelectDefaultProblems(vars: {
+  pages: RenderedPage[];
+  family: DemoCopy["conversion"]["family"];
+  labels: Pick<DemoCopy["ui"], "optionNotSure" | "optionSomethingElse">;
+}): string[] {
+  const problems: string[] = [];
+  const honest = vars.family === "appointment" ? vars.labels.optionNotSure : vars.labels.optionSomethingElse;
+  for (const page of vars.pages) {
+    const select = /<select[^>]*\bname="service"[\s\S]*?<\/select>/.exec(page.html)?.[0];
+    if (!select) continue;
+    const chosen = [...select.matchAll(/<option value="([^"]*)"\s+selected>/g)].map((m) => m[1]!);
+    if (chosen.length === 0) {
+      problems.push(
+        `${page.file}: its service select carries 0 options marked selected. A select with nothing marked selected shows its first option as though the visitor chose it — the plain contact page's honest default for the ${vars.family} family is "${honest}".`,
+      );
+    } else if (chosen.length > 1) {
+      problems.push(
+        `${page.file}: its service select carries ${chosen.length} options marked selected, not one — a visitor cannot tell which answer the form would send.`,
+      );
+    } else if (page.file === "contact.html" && chosen[0] !== esc(honest)) {
+      problems.push(
+        `${page.file}: its service select has "${chosen[0]}" chosen while the plain contact page's honest default for the ${vars.family} family is "${honest}". A visitor who has not named a job must not find one already chosen for them.`,
+      );
+    }
+  }
+  return problems;
+}
+
+/**
  * Everything that must be true for a bundle to be publishable at all — one list, one
  * throw — checked **on every page**, because the plan's compliance rules are per page
  * and never inherited. It covers the pages' compliance strings, the contact form, and
@@ -3600,6 +3640,9 @@ export function complianceChecks(vars: {
   problems.push(...socialsProblems({ record, pages, bookingUrl: copy.booking.url }));
   problems.push(...contactLabelProblems({ pages, label: copy.contactLabel }));
   problems.push(...submitLabelProblems({ pages, label: copy.contactLabel }));
+  // Every service select marks exactly one option selected; on the plain contact page it is
+  // the family's honest "not sure / something else" default, never a recorded service.
+  problems.push(...serviceSelectDefaultProblems({ pages, family: copy.conversion.family, labels: copy.ui }));
   // The family rendering layer: the fields the form asks for, the days the
   // preferred-days control may offer, the extras card's lines, the three inquiry steps
   // and the order the page's blocks are rendered in — each derived, each checked on the
