@@ -140,7 +140,11 @@ export const PROVIDERS: Record<string, FormProvider> = {
     //   formspark.io/legal/privacy-policy      — retention of submission content
     //   documentation.formspark.io/troubleshooting/limits-and-plans
     //   documentation.formspark.io/dashboard/email-notification-settings
-    stores_submissions: "yes — the message is kept in the Formspark account that owns the form (dashboard) for as long as that account's holder leaves it there; a deleted submission stays recoverable for a further 30 days",
+    // The retention window is the one the privacy notice prints from `retention_facts`
+    // below, quoted from Formspark's own privacy policy: 12 months, then 30 more for a
+    // deleted submission. Saying only "as long as the account's holder leaves it there"
+    // left the README contradicting the notice the same provider facts produce.
+    stores_submissions: "yes — the message is kept in the Formspark account that owns the form (dashboard), and Formspark's own privacy policy says it keeps submissions for 12 months; a deleted submission stays recoverable for a further 30 days",
     needs_account: "yes — a free account (email magic-link sign-in) creates the form id",
     // The one answer that names who is who, so the one answer that follows the phase:
     // a client's README must not be told what a demonstration page would say.
