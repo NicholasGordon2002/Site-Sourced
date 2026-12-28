@@ -436,6 +436,19 @@ test("the delivered README's provider facts read as answers, not as a broken sen
   expect(b.readme).toContain("  What does it cost? free plan:");
 });
 
+test("the delivered README's Formspark retention line matches the privacy notice's 12-month fact", async () => {
+  const b = await delivered();
+  // The line the client's README prints must agree with the window the privacy notice
+  // prints from the same provider (`forms.ts` `retention_facts`, quoted from Formspark's
+  // own privacy policy): 12 months, then 30 more for a deleted submission.
+  expect(b.readme).toContain(
+    "  Does the form service keep a copy? yes — the message is kept in the Formspark account that owns the form (dashboard), and Formspark's own privacy policy says it keeps submissions for 12 months; a deleted submission stays recoverable for a further 30 days",
+  );
+  // The old wording left the account's holder free to keep it indefinitely, which
+  // contradicted that notice.
+  expect(b.readme).not.toContain("for as long as that account's holder leaves it there");
+});
+
 /* ---------------------- the demonstration's own prose in a client's build (9 Oct 2026) */
 /**
  * The leak class the phase gate did not cover.
