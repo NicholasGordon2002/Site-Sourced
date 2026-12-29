@@ -130,23 +130,46 @@ function pickImage(tag: string, devicePx: number): string | undefined {
   return (candidates.find((c) => c.width >= devicePx) ?? candidates[candidates.length - 1])?.file;
 }
 
+/** One tag per image slot. A `<picture>` is one slot: the browser takes the first `<source>` whose
+ *  type it accepts — our WebP twin — and never fetches the JPEG `<img>` fallback, so the slot is
+ *  charged the file the browser picks, not every tag inside the picture. A bare `<img>` or
+ *  `<source>` outside a picture is a slot of its own. */
+function imageSlots(html: string): string[] {
+  const slots: string[] = [];
+  const body = html.replace(/<!--[\s\S]*?-->/g, "");
+  const rest = body.replace(/<picture\b[^>]*>([\s\S]*?)<\/picture>/gi, (_m, inner: string) => {
+    const sources = [...inner.matchAll(/<source\b[^>]*>/gi)].map((s) => s[0]);
+    const webp = sources.find((s) => /\btype="image\/webp"/i.test(s)) ?? sources[0];
+    const img = (inner.match(/<img\b[^>]*>/i) ?? [])[0];
+    const pick = webp ?? img;
+    if (pick) slots.push(pick);
+    return "";
+  });
+  for (const m of rest.matchAll(/<(?:img|source)\b[^>]*>/gi)) slots.push(m[0]);
+  return slots;
+}
+
 function pageWeight(page: string, html: string, css: string, sizes: Map<string, number>, dpr: number): number {
   let total = sizes.get(page) ?? 0;
   const counted = new Set<string>([page]);
   for (const { ref } of refs(html, css)) {
     const path = ref.split(/[?#]/)[0]!.replace(/^\.\//, "");
     if (!path || EXTERNAL.test(path) || NOT_A_FETCH.test(path)) continue;
-    if (/\.html?$/i.test(path) || /\.(jpe?g|png|webp|gif|svg)$/i.test(path)) continue; // images: one per slot, below
+    // Raster images are charged once per slot below (a `<picture>` offers several files and the
+    // browser fetches one); an SVG such as the favicon is a single file loaded by its `<link>`.
+    if (/\.html?$/i.test(path) || /\.(jpe?g|png|webp|gif)$/i.test(path)) continue;
     const bytes = sizes.get(path);
     if (bytes === undefined || counted.has(path)) continue;
     total += bytes;
     counted.add(path);
   }
-  for (const m of html.matchAll(/<(?:img|source)\b[^>]*>/gi)) {
-    const file = pickImage(m[0], PHONE_WIDTH * dpr)?.split(/[?#]/)[0]?.replace(/^\.\//, "");
-    if (!file) continue;
+  for (const tag of imageSlots(html)) {
+    const file = pickImage(tag, PHONE_WIDTH * dpr)?.split(/[?#]/)[0]?.replace(/^\.\//, "");
+    if (!file || counted.has(file)) continue;
     const bytes = sizes.get(file);
-    if (bytes !== undefined) total += bytes;
+    if (bytes === undefined) continue;
+    total += bytes;
+    counted.add(file);
   }
   return total;
 }
@@ -156,17 +179,46 @@ const kb = (bytes: number) => `${Math.round(bytes / 1024)} KB`;
 // ---------------------------------------------------------------------------------------------
 // the site's own pages
 
+/** Follow a same-origin redirect chain (the demo clean URL 307s to its own `index.html`): returns
+ *  the final response and the paths hopped through, so a documented redirect is audited at the
+ *  page it lands on instead of being reported as a failure. */
+async function getFollowing(path: string): Promise<{ res: Res; hops: string[]; finalPath: string }> {
+  const hops: string[] = [];
+  let url = base + path;
+  let res = await get(url, true);
+  for (let i = 0; i < 4 && res.status >= 300 && res.status < 400 && res.location; i++) {
+    url = new URL(res.location, url).href;
+    hops.push(new URL(url).pathname);
+    res = await get(url, true);
+  }
+  return { res, hops, finalPath: new URL(url).pathname };
+}
+
 const seen = new Set<string>();
 const queue = ["/"];
 const checked = new Map<string, Res>();
+/** Where each path's response was actually served from, so a redirected page's relative
+ *  references resolve against its final URL and not the URL that redirected to it. */
+const landedAt = new Map<string, string>();
 while (queue.length) {
   const path = queue.shift()!;
   if (seen.has(path)) continue;
   seen.add(path);
-  const r = await get(base + path, true);
+  const { res: r, hops, finalPath } = await getFollowing(path);
   checked.set(path, r);
+  landedAt.set(path, finalPath);
+  if (hops.length && !checked.has(finalPath)) {
+    checked.set(finalPath, r);
+    landedAt.set(finalPath, finalPath);
+  }
+  const via = hops.length ? ` → ${hops.join(" → ")}` : "";
   if (r.status !== 200) {
-    fail(`SITE ${path} → ${r.status}${r.location ? ` → ${r.location}` : ""}`);
+    fail(`SITE ${path}${via} → ${r.status}${r.location ? ` → ${r.location}` : ""}`);
+    continue;
+  }
+  // A URL that redirected must land on a real HTML page — the demo clean URL's whole promise.
+  if (hops.length && !r.type.includes("html")) {
+    fail(`SITE ${path}${via}: not an HTML page (${r.type || "no content type"})`);
     continue;
   }
   if (!r.type.includes("html")) continue;
@@ -177,7 +229,9 @@ while (queue.length) {
   }
   for (const { ref, kind } of refs(r.body ?? "")) {
     if (EXTERNAL.test(ref) || NOT_A_FETCH.test(ref) || kind === "form-action") continue;
-    const next = new URL(ref, base + path).pathname;
+    // Resolve against where the page actually landed: a redirected page's relative links are
+    // relative to its final URL.
+    const next = new URL(ref, base + finalPath).pathname;
     if (!seen.has(next)) queue.push(next);
   }
 }
@@ -186,7 +240,7 @@ for (const [path, page] of checked) {
   if (!page.type.includes("html")) continue;
   for (const { ref } of refs(page.body ?? "")) {
     if (EXTERNAL.test(ref) || NOT_A_FETCH.test(ref)) continue;
-    const target = new URL(ref, base + path).pathname;
+    const target = new URL(ref, base + (landedAt.get(path) ?? path)).pathname;
     if (checked.has(target)) continue;
     const r = await get(base + target);
     checked.set(target, r);
