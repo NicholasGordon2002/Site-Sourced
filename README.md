@@ -20,7 +20,7 @@ bun run leads -- --area "Hamilton, ON" --radius 8km
 Output (written to `out/`):
 
 ```
-out/leads-hamilton-on.csv     one row per lead, 29 columns
+out/leads-hamilton-on.csv     one row per lead, 33 columns (29 lead fields + 4 consent-evidence fields)
 out/leads-hamilton-on.json    the same rows plus run metadata and counts
 out/cache/                    every HTTP response we received (gitignored)
 ```
@@ -44,6 +44,9 @@ A full run over an 8 km radius of Hamilton takes roughly 2–4 minutes and produ
 | `--no-health` | off | Skip website health checks completely. |
 | `--no-respect-robots` | off | Do **not** honour `robots.txt` before checking a site. |
 | `--limit <n>` | `0` | Only write the first N leads. |
+| `--suppression <file>` | `./out/suppression.json` | Durable add-only suppression list: addresses on it are dropped from the run. |
+| `--suppress <address>` | — | Add an address to the suppression list, then carry on. |
+| `--sendable <file>` | off | Write only the leads that pass the send gate (consent evidence + not suppressed) to this CSV; refuses and writes nothing if any candidate fails. |
 | `--quiet` | off | Less progress output (progress goes to stderr, results to stdout). |
 
 Examples:
