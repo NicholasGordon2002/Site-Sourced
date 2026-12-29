@@ -39,6 +39,7 @@ A full run over an 8 km radius of Hamilton takes roughly 2–4 minutes and produ
 | `--cache-dir <dir>` | `./out/cache` | On-disk HTTP cache. |
 | `--cache-ttl-hours <n>` | `168` | How long a cached response stays fresh (failures expire after 6h). |
 | `--refresh` | off | Ignore the cache for this run and re-fetch everything. |
+| `--query-mode <auto\|union\|chunks>` | `auto` | How the Overpass query is sent: one union request, splitting into chunks on failure, or one of the two forced. |
 | `--max-checks <n>` | `150` | Cap how many websites get a health check. `0` = no cap. |
 | `--concurrency <n>` | `6` | Parallel site checks (one request per host at a time, always). |
 | `--no-health` | off | Skip website health checks completely. |
